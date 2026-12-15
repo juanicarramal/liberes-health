@@ -7,6 +7,7 @@ import 'core/platform.dart';
 import 'core/synthetic.dart';
 import 'features/dashboard/dashboard.dart';
 import 'features/laboratory/laboratory.dart';
+import 'features/exports/exports.dart';
 import 'features/profile/profile.dart';
 import 'features/records/records.dart';
 import 'features/training/training.dart';
@@ -180,7 +181,8 @@ enum Destination {
   weight('Peso', Icons.monitor_weight_outlined),
   training('Entrenamiento', Icons.fitness_center_rounded),
   trends('Tendencias', Icons.insights_rounded),
-  profile('Mi perfil', Icons.person_outline_rounded);
+  profile('Mi perfil', Icons.person_outline_rounded),
+  export('Exportar datos', Icons.ios_share_rounded);
 
   const Destination(this.label, this.icon);
   final String label;
@@ -223,6 +225,7 @@ class _HealthShellState extends ConsumerState<HealthShell> {
           Destination.training => TrainingPage(ledger),
           Destination.trends => TrendsPage(ledger),
           Destination.profile => ProfilePage(ledger, lock: widget.lock),
+          Destination.export => ExportPage(ledger),
         };
         return LayoutBuilder(
           builder: (context, c) {
@@ -368,6 +371,7 @@ class _Sidebar extends StatelessWidget {
               const SizedBox(height: 13),
               const _NavLabel('ACTIVIDAD'),
               _button(Destination.training),
+              _button(Destination.export),
             ],
           ),
         ),

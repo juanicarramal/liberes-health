@@ -80,4 +80,26 @@ void main() {
       });
     },
   );
+
+  test('FHIR construye un Bundle consistente con referencias de paciente', () {
+    final ledger = Ledger(MemoryStore());
+    addTearDown(ledger.dispose);
+    final weight = ledger.create(Kind.weight, {
+      'value': 72.8,
+    }, date: DateTime(2026, 12, 8));
+    final bundle = buildR4Bundle(
+      alias: 'Alias sintético',
+      records: [weight],
+      exportedAt: DateTime.utc(2026, 12, 9),
+    );
+    expect(bundle['resourceType'], 'Bundle');
+    final entries = bundle['entry'] as List;
+    expect(entries, hasLength(2));
+    final patient = entries.first['resource'] as Map;
+    final observation = entries.last['resource'] as Map;
+    expect(observation['subject']['reference'], entries.first['fullUrl']);
+    expect(patient['name'].first['text'], 'Alias sintético');
+    expect(observation['valueQuantity']['system'], 'http://unitsofmeasure.org');
+    expect(observation['status'], 'final');
+  });
 }

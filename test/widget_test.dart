@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:liberes_health/core/ledger.dart';
@@ -114,6 +115,54 @@ void main() {
           .firstWhere((r) => r.text('name') == 'Leucocitos');
       expect(result.text('originalValue'), '8.450');
       expect(result.number('value'), 8450);
+    },
+  );
+
+  testWidgets(
+    'el Bundle muestra contenido y exige consentimiento antes de copiar',
+    (tester) async {
+      final ledger = demoLedger();
+      addTearDown(ledger.dispose);
+      tester.view.physicalSize = const Size(1300, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final channel = SystemChannels.platform;
+      String? clipboard;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = call.arguments['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await tester.pumpWidget(LiberesApp(initialLedger: ledger));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exportar datos'));
+      await tester.pumpAndSettle();
+      final exportButton = find.text('Consentir y copiar JSON FHIR');
+      expect(
+        tester
+            .widget<FilledButton>(
+              find
+                  .ancestor(
+                    of: exportButton,
+                    matching: find.byType(FilledButton),
+                  )
+                  .first,
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(find.textContaining('"resourceType": "Bundle"'), findsOneWidget);
+      await tester.tap(find.byType(Checkbox).last);
+      await tester.pumpAndSettle();
+      await tester.tap(exportButton);
+      await tester.pumpAndSettle();
+      expect(clipboard, contains('"resourceType": "Bundle"'));
     },
   );
 }

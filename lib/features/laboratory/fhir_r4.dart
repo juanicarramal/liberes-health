@@ -1,24 +1,17 @@
 import '../../core/models.dart';
 
-/// Mapping for local interoperability. Transfer and packaging belong to export.
 Map<String, Object?>? toR4Observation(Record record) {
   if (record.kind != Kind.weight && record.kind != Kind.biomarker) return null;
-  final number = record.number('value');
-  if (number == null) return null;
+  final value = record.number('value');
+  if (value == null) return null;
   final weight = record.kind == Kind.weight;
   final unit = weight ? 'kg' : record.text('unit');
-  final knownUcum = const [
-    'kg',
-    'mg/dL',
-    'g/dL',
-    'mmol/L',
-    'ng/mL',
-    '%',
-  ].contains(unit);
-  return {
+  const ucumUnits = {'kg', 'mg/dL', 'g/dL', 'mmol/L', 'ng/mL', '%'};
+  final resource = <String, Object?>{
     'resourceType': 'Observation',
     'id': record.id,
-    'status': 'unknown',
+    'status': 'final',
+    'subject': {'reference': 'urn:uuid:00000000-0000-4000-8000-000000000001'},
     'category': [
       {
         'coding': [
@@ -39,14 +32,52 @@ Map<String, Object?>? toR4Observation(Record record) {
     },
     'effectiveDateTime': dayKey(record.date),
     'valueQuantity': {
-      'value': number,
+      'value': value,
       'unit': unit,
-      if (knownUcum) ...{'system': 'http://unitsofmeasure.org', 'code': unit},
+      if (ucumUnits.contains(unit)) 'system': 'http://unitsofmeasure.org',
+      if (ucumUnits.contains(unit)) 'code': unit,
     },
     'note': [
       {'text': 'Procedencia del registro: ${record.origin.label}.'},
       if (record.text('reference').isNotEmpty)
         {'text': 'Referencia informada: ${record.text('reference')}'},
+      if (record.text('evidence').isNotEmpty)
+        {'text': 'Evidencia: ${record.text('evidence')}'},
     ],
+  };
+  return resource;
+}
+
+Map<String, Object?> buildR4Bundle({
+  required String alias,
+  required List<Record> records,
+  DateTime? exportedAt,
+}) {
+  final entries = <Map<String, Object?>>[
+    {
+      'fullUrl': 'urn:uuid:00000000-0000-4000-8000-000000000001',
+      'resource': {
+        'resourceType': 'Patient',
+        'id': 'local',
+        if (alias.trim().isNotEmpty)
+          'name': [
+            {'text': alias.trim()},
+          ],
+      },
+    },
+    for (final record in records)
+      if (toR4Observation(record) case final observation?)
+        {'resource': observation},
+  ];
+  return {
+    'resourceType': 'Bundle',
+    'type': 'collection',
+    'timestamp': (exportedAt ?? DateTime.now()).toUtc().toIso8601String(),
+    'meta': {
+      'tag': [
+        {'code': 'personal-record', 'display': 'Registro personal'},
+      ],
+    },
+    'entry': entries,
   };
 }
