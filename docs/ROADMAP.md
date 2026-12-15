@@ -1,0 +1,14 @@
+# Roadmap
+
+| Hito | Alcance | Evidencia para aceptar |
+| --- | --- | --- |
+| HEALTH00 | Auditoría y arquitectura | Revisiones, licencias y justificación de tecnologías |
+| HEALTH01 | Registro personal, almacén cifrado, dashboard, PDF, laboratorio y entrenamiento básico | Suites de dominio y UI, integración verificable, QA de iOS documentada |
+| HEALTH02 | Imágenes y otros documentos desde Archivos, layouts argentinos adicionales, revisión múltiple, historial de ediciones, eliminación y control de duplicados | Corpus sintético estratificado; casos ambiguos, PDFs bloqueados y escaneos grandes; pérdida de acceso y recuperación |
+| HEALTH03 | Bundle FHIR R4, exportación con consentimiento, backups cifrados y restauración | Validador HL7 local, ida y vuelta documentada, restauración en otro equipo y fallos parciales reproducibles |
+| HEALTH04 | HealthKit de lectura, sueño, composición, síntomas estructurados, aplicaciones de medicación y recordatorios locales | Denegación/revocación, ausencia, deduplicación, zonas horarias y pruebas en iPhone |
+| HEALTH05 | Rutinas de varios ejercicios con series heterogéneas, progresión, nutrición, hidratación, hábitos y sustancias | Catálogos con procedencia por recurso, escalas y unidades legibles, pruebas offline y permisos |
+| HEALTH06 | Correlaciones descriptivas e IA opcional en dispositivo | Calificación de evidencia, falsos positivos, regresiones de privacidad, latencia, batería y RAM, evaluación clínica independiente |
+| HEALTH07 | Android, macOS y web privada | Adaptadores por plataforma y pruebas de cifrado, revocación, almacenamiento, OCR, restauración y compatibilidad |
+
+Cerrar el QA nativo del corte antes de incorporar datos personales. La prioridad siguiente es robustecer captura y recuperación. La integración opcional con proveedores depende de un consentimiento por finalidad y de la validación de términos y licencias.
