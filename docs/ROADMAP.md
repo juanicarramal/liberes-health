@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | HEALTH00 | Auditoría y arquitectura | Revisiones, licencias y justificación de tecnologías |
 | HEALTH01 | Registro personal, almacén cifrado, dashboard, PDF, laboratorio y entrenamiento básico | Suites de dominio y UI, integración verificable, QA de iOS documentada |
-| HEALTH02 | Imágenes y otros documentos desde Archivos, layouts argentinos adicionales, revisión múltiple, historial de ediciones, eliminación y control de duplicados | Corpus sintético estratificado; casos ambiguos, PDFs bloqueados y escaneos grandes; pérdida de acceso y recuperación |
+| HEALTH02 | Imágenes y PDF desde Archivos, formatos argentinos adicionales y control de duplicados exactos. Quedan pendientes otros formatos, historial de edición, eliminación y recuperación | Corpus sintético y reapertura cifrada cubiertos en Linux, QA de Vision y Archivos pendiente en iOS |
 | HEALTH03 | Bundle FHIR R4, exportación con consentimiento, backups cifrados y restauración | Validador HL7 local, ida y vuelta documentada, restauración en otro equipo y fallos parciales reproducibles |
 | HEALTH04 | HealthKit de lectura, sueño, composición, síntomas estructurados, aplicaciones de medicación y recordatorios locales | Denegación/revocación, ausencia, deduplicación, zonas horarias y pruebas en iPhone |
 | HEALTH05 | Rutinas de varios ejercicios con series heterogéneas, progresión, nutrición, hidratación, hábitos y sustancias | Catálogos con procedencia por recurso, escalas y unidades legibles, pruebas offline y permisos |

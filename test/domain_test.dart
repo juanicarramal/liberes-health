@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liberes_health/core/lab_parser.dart';
 import 'package:liberes_health/core/ledger.dart';
 import 'package:liberes_health/core/models.dart';
 import 'package:liberes_health/core/synthetic.dart';
@@ -40,7 +41,7 @@ void main() {
   test('la revisión queda vinculada al original y se confirma una vez', () {
     final ledger = Ledger(MemoryStore());
     addTearDown(ledger.dispose);
-    final document = ledger.importPdf(syntheticPdf());
+    final document = ledger.importDocument(syntheticPdf()).document;
     expect(ledger.records(Kind.biomarker), isEmpty);
     final candidate = ledger.candidates(document).first;
     ledger.saveReviewed(document, 0, candidate.date!, {

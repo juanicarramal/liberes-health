@@ -65,4 +65,55 @@ void main() {
       expect(find.textContaining('Revisado'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'la imagen sintética se puede comprobar antes de corregir el valor',
+    (tester) async {
+      final ledger = demoLedger();
+      addTearDown(ledger.dispose);
+      tester.view.physicalSize = const Size(1300, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(LiberesApp(initialLedger: ledger));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Documentos'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Usar imagen sintética'));
+        // Prime the asset load in the real asynchronous zone.
+        await syntheticLabImage();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Laboratorio sintético.png'), findsWidgets);
+      expect(ledger.records(Kind.biomarker), hasLength(3));
+      await tester.tap(find.text('Leucocitos · 8.450 /mm³'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Ingresá el número tal como lo verificaste'),
+        findsOneWidget,
+      );
+      final number = find.widgetWithText(TextFormField, 'Resultado numérico');
+      expect(tester.widget<TextFormField>(number).controller?.text, isEmpty);
+
+      await tester.tap(find.text('Ver original · página 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Imagen original'), findsOneWidget);
+      await tester.tap(find.text('Cerrar').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(number, '8450');
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirmar resultado'));
+      await tester.pumpAndSettle();
+
+      final result = ledger
+          .records(Kind.biomarker)
+          .firstWhere((r) => r.text('name') == 'Leucocitos');
+      expect(result.text('originalValue'), '8.450');
+      expect(result.number('value'), 8450);
+    },
+  );
 }

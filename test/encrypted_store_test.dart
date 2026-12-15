@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liberes_health/core/document.dart';
 import 'package:liberes_health/core/ledger.dart';
 import 'package:liberes_health/core/models.dart';
 import 'package:liberes_health/core/native_vault.dart';
@@ -18,7 +19,7 @@ void main() {
       ledger.create(Kind.profile, {'name': 'MARCADOR-SINTETICO-ALMACEN'}),
     );
     final data = syntheticPdf();
-    final document = ledger.importPdf(data);
+    final document = ledger.importDocument(data).document;
     ledger.dispose();
 
     final disk = File(path).readAsBytesSync();

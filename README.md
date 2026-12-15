@@ -1,13 +1,13 @@
 # Liberes Health
 
-Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 define la arquitectura y el plan. HEALTH01 entrega un primer corte para QA local de iOS con una demo web de datos sintéticos.
+Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 define la arquitectura y el plan. HEALTH01 entrega el primer corte para QA local de iOS. HEALTH02 amplía la importación y la revisión de estudios.
 
 ## Primer corte
 
 - Perfil, dashboard, historia clínica, registros de peso y medicación, y tendencias.
-- Importación de PDF desde Archivos en iOS. El PDF permanece en el almacén cifrado. PDFKit lee texto embebido y Apple Vision procesa páginas escaneadas. Cada resultado extraído se revisa antes de pasar al registro.
+- Importación de JPEG, PNG, HEIC/HEIF y PDF desde Archivos en iOS. Los originales permanecen en el almacén cifrado. PDFKit lee texto embebido y Apple Vision procesa imágenes y páginas escaneadas. Cada resultado extraído se revisa antes de pasar al registro.
 - Rutinas de un ejercicio por equipamiento y lugar. Cada ejercicio requiere aprobación. El registro de sesión admite series uniformes, repeticiones, carga, RPE, descanso, duración y dolor informado.
-- Vista web con todos los flujos de demostración y memoria temporal. **Usá solo datos y PDF sintéticos.** La extracción OCR de archivos elegidos por el usuario requiere iOS. En la demo, **Documentos → Usar PDF sintético** trae dos candidatos con evidencia de origen.
+- Vista web con todos los flujos de demostración y memoria temporal. **Usá solo datos y PDF sintéticos.** La extracción OCR de archivos elegidos por el usuario requiere iOS. En la demo, **Documentos → Usar imagen sintética** permite comprobar el flujo con transcripción preparada; también hay un PDF sintético.
 
 ## Desarrollo y QA
 
@@ -37,8 +37,8 @@ Para iPhone físico, elegí un equipo de firma en `ios/Runner.xcworkspace` y un 
 | Chequeo | Resultado |
 | --- | --- |
 | `flutter analyze` | Pasó sin hallazgos |
-| `flutter test` | 9 pruebas pasaron. Incluye rechazo de clave incorrecta, reapertura, preservación del original PDF, atomicidad, formularios y revisión humana, además del flujo de integración compartido que reabre el almacén desde el host de pruebas |
-| Web | Compilación de release y verificación en Chromium a 1440 px y 390 px. En ambos tamaños, la carga inicial se sirvió desde el mismo origen |
+| `flutter test` | 16 pruebas pasaron. Incluye parser argentino, canal simulado, preservación del PNG sintético y del PDF original, deduplicación, compatibilidad con documentos previos, atomicidad y revisión humana tras reabrir el almacén cifrado |
+| Web | Compilación de release y recorrido en Chromium a 1440 px. Se abrió el PNG original, se confirmó un resultado que estaba pendiente y se verificó el alta en Laboratorio. Los recursos se sirvieron desde el mismo origen |
 | iOS | El host de esta entrega es Linux sin Xcode. `flutter build ios` no está disponible en este host. Compilación, firma, Keychain, Archivos y Vision quedan para QA en macOS y dispositivo |
 
 ### Recorrido de QA en iPhone
@@ -60,7 +60,7 @@ Hemoglobina: 13,2 g/dL 12,0 - 16,0
 
 ## Documentación
 
-- [Plan maestro](docs/MASTER-PLAN.md) y [roadmap](docs/ROADMAP.md)
+- [Plan maestro](docs/MASTER-PLAN.md), [roadmap](docs/ROADMAP.md) y [QA de captura HEALTH02](docs/HEALTH02.md)
 - [Auditoría open source](docs/OPEN-SOURCE-AUDIT.md)
 - [Arquitectura](docs/ARCHITECTURE.md) y [modelo de datos](docs/DATA-MODEL.md)
 - [Seguridad y privacidad](docs/SECURITY-PRIVACY.md) y [seguridad clínica](docs/CLINICAL-SAFETY.md)
