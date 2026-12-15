@@ -8,6 +8,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  crypto: 3.0.8
   flutter_riverpod: 3.5.0
   file_picker: 13.6.3
   intl: 0.20.3
@@ -28,6 +29,8 @@ hooks:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/synthetic/laboratorio.png
   fonts:
     - family: Manrope
       fonts:

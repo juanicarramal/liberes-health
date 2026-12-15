@@ -55,7 +55,12 @@ Future<void> showRecord(BuildContext context, Record record) {
       ('Laboratorio', record.text('lab')),
       ('Referencia del informe', record.text('reference')),
       if (record.number('page') != null)
-        ('Página del PDF', record.number('page')!.round().toString()),
+        ('Página del documento', record.number('page')!.round().toString()),
+      if (record.number('firstLine') case final first?)
+        (
+          'Líneas de evidencia',
+          '${first.round()}–${record.number('lastLine')?.round() ?? first.round()}',
+        ),
       ('Evidencia original', record.text('evidence')),
       (
         'Resultado original',

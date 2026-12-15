@@ -1,22 +1,12 @@
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'document.dart';
+import 'lab_parser.dart';
 import 'models.dart';
-
-class PdfImport {
-  const PdfImport(this.name, this.bytes, this.pages);
-  final String name;
-  final Uint8List bytes;
-  final List<PdfPage> pages;
-}
-
-class DocumentBlob {
-  const DocumentBlob(this.bytes, this.pages);
-  final Uint8List bytes;
-  final List<PdfPage> pages;
-}
 
 abstract interface class Store {
   List<Record> read();
@@ -101,23 +91,37 @@ class Ledger extends ChangeNotifier {
 
   void save(Record record) => _commit([record]);
 
-  Record importPdf(PdfImport data) {
-    if (!isPdf(data.bytes)) {
-      throw const FormatException('PDF inválido o demasiado grande.');
+  ({Record document, bool duplicate}) importDocument(DocumentImport data) {
+    final format = DocumentFormat.detect(data.bytes);
+    if (format == null) {
+      throw const FormatException('Archivo inválido o demasiado grande.');
+    }
+    final digest = sha256.convert(data.bytes).toString();
+    for (final existing in records(Kind.document)) {
+      final storedDigest = existing.text('digest');
+      if (storedDigest == digest) return (document: existing, duplicate: true);
+      if (storedDigest.isEmpty) {
+        final original = store.document(existing.id)?.bytes;
+        if (original != null && listEquals(original, data.bytes)) {
+          return (document: existing, duplicate: true);
+        }
+      }
     }
     final record = create(Kind.document, {
       'title': data.name,
+      'format': format.name,
+      'digest': digest,
       'pageCount': data.pages.length,
-      'parserVersion': 1,
+      'parserVersion': labParserVersion,
       'candidates': extractArgentineLab(data.pages)
-          .map((c) => c.toJson())
+          .map((candidate) => candidate.toJson())
           .toList(),
     });
     _commit(
       [record],
       documents: {record.id: DocumentBlob(data.bytes, data.pages)},
     );
-    return record;
+    return (document: record, duplicate: false);
   }
 
   void saveReviewed(
@@ -136,6 +140,8 @@ class Ledger extends ChangeNotifier {
         'candidateIndex': index,
         'page': candidate.page,
         'evidence': candidate.evidence,
+        'firstLine': candidate.firstLine,
+        'lastLine': candidate.lastLine,
         'method': candidate.method,
         'originalName': candidate.name,
         'originalValue': candidate.rawValue,
@@ -181,10 +187,3 @@ class Ledger extends ChangeNotifier {
     super.dispose();
   }
 }
-
-const maximumPdfBytes = 12 * 1024 * 1024;
-
-bool isPdf(Uint8List bytes) =>
-    bytes.length >= 5 &&
-    bytes.length <= maximumPdfBytes &&
-    String.fromCharCodes(bytes.take(5)) == '%PDF-';

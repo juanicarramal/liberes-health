@@ -1,4 +1,5 @@
 import Flutter
+import ImageIO
 import LocalAuthentication
 import PDFKit
 import Security
@@ -8,9 +9,12 @@ import Vision
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate {
-  private let worker = DispatchQueue(label: "ar.liberes.health.pdf")
+  private let worker = DispatchQueue(label: "ar.liberes.health.documents")
   private let maxBytes = 12 * 1024 * 1024
   private var pendingPicker: FlutterResult?
+  private weak var activePicker: UIDocumentPickerViewController?
+  private var importGeneration = 0
+  private var presentationGeneration = 0
 
   private var privacyCover: UIView?
 
@@ -41,6 +45,9 @@ import Vision
   }
 
   @objc private func closePresentation(_ note: Notification) {
+    importGeneration += 1
+    presentationGeneration += 1
+    activePicker = nil
     let callback = pendingPicker
     pendingPicker = nil
     callback?(nil)
@@ -61,13 +68,14 @@ import Vision
       }
       switch call.method {
       case "unlock": self.authenticate(result)
-      case "selectPdf": self.selectPdf(result)
-      case "viewPdf":
-        guard let bytes = call.arguments as? FlutterStandardTypedData else {
-          result(self.failure("PDF"))
+      case "selectDocument": self.selectDocument(result)
+      case "viewDocument":
+        guard let arguments = call.arguments as? [String: Any],
+              let bytes = arguments["bytes"] as? FlutterStandardTypedData else {
+          result(self.failure("DOCUMENT"))
           return
         }
-        self.viewPdf(bytes.data, result: result)
+        self.viewDocument(bytes.data, page: arguments["page"] as? Int ?? 1, result: result)
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -167,45 +175,59 @@ import Vision
     return current
   }
 
-  private func selectPdf(_ result: @escaping FlutterResult) {
+  private func selectDocument(_ result: @escaping FlutterResult) {
     guard pendingPicker == nil, let presenter else {
       result(failure("PICKER"))
       return
     }
-    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf], asCopy: false)
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf, .jpeg, .png, .heic, .heif], asCopy: false)
     picker.allowsMultipleSelection = false
     picker.delegate = self
+    importGeneration += 1
     pendingPicker = result
+    activePicker = picker
     presenter.present(picker, animated: true)
   }
 
-  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+  private func finishImport(_ generation: Int, value: Any?) {
+    guard generation == importGeneration else { return }
     let callback = pendingPicker
     pendingPicker = nil
-    callback?(nil)
+    callback?(value)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    guard activePicker === controller else { return }
+    activePicker = nil
+    finishImport(importGeneration, value: nil)
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    guard let callback = pendingPicker else { return }
-    pendingPicker = nil
+    guard activePicker === controller, pendingPicker != nil else { return }
+    activePicker = nil
+    let generation = importGeneration
     guard let url = urls.first else {
-      callback(nil)
+      finishImport(generation, value: nil)
       return
     }
     worker.async {
       do {
-        let bytes = try self.readPdf(url)
-        let pages = try self.extractPages(bytes)
+        let bytes = try self.readDocument(url)
+        let pages = try self.extractDocument(bytes)
         DispatchQueue.main.async {
-          callback(["name": url.lastPathComponent, "bytes": FlutterStandardTypedData(bytes: bytes), "pages": pages])
+          self.finishImport(generation, value: [
+            "name": url.lastPathComponent, "bytes": FlutterStandardTypedData(bytes: bytes), "pages": pages,
+          ])
         }
       } catch {
-        DispatchQueue.main.async { callback(self.failure("PDF")) }
+        DispatchQueue.main.async {
+          self.finishImport(generation, value: self.failure("DOCUMENT"))
+        }
       }
     }
   }
 
-  private func readPdf(_ url: URL) throws -> Data {
+  private func readDocument(_ url: URL) throws -> Data {
     let hasScope = url.startAccessingSecurityScopedResource()
     defer { if hasScope { url.stopAccessingSecurityScopedResource() } }
     var coordinationError: NSError?
@@ -213,16 +235,56 @@ import Vision
     NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { file in
       guard let handle = try? FileHandle(forReadingFrom: file) else { return }
       defer { try? handle.close() }
-      output = try? handle.read(upToCount: maxBytes + 1)
+      do {
+        var buffer = Data()
+        while buffer.count <= maxBytes {
+          guard let chunk = try handle.read(upToCount: min(256 * 1024, maxBytes + 1 - buffer.count)),
+                !chunk.isEmpty else { break }
+          buffer.append(chunk)
+        }
+        output = buffer
+      } catch {
+        return
+      }
     }
-    guard coordinationError == nil, let data = output, data.count <= maxBytes,
-          data.starts(with: Data("%PDF-".utf8)) else { throw VaultError.pdf }
+    guard coordinationError == nil, let data = output, !data.isEmpty,
+          data.count <= maxBytes else { throw VaultError.document }
     return data
+  }
+
+  private func extractDocument(_ bytes: Data) throws -> [[String: Any]] {
+    if bytes.starts(with: Data("%PDF-".utf8)) { return try extractPages(bytes) }
+    let pixels = try imageThumbnail(bytes, limit: 3000)
+    let text = recognize(pixels) ?? ""
+    return [["number": 1, "text": String(text.prefix(65_536)), "method": text.isEmpty ? "sin texto" : "Apple Vision"]]
+  }
+
+  private func imageThumbnail(_ bytes: Data, limit: Int) throws -> CGImage {
+    let options = [kCGImageSourceShouldCache: false] as CFDictionary
+    guard let source = CGImageSourceCreateWithData(bytes as CFData, options),
+          CGImageSourceGetCount(source) == 1,
+          let identifier = CGImageSourceGetType(source),
+          let type = UTType(identifier as String),
+          [UTType.jpeg, .png, .heic, .heif].contains(type),
+          let metadata = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [String: Any],
+          let width = metadata[kCGImagePropertyPixelWidth as String] as? Int,
+          let height = metadata[kCGImagePropertyPixelHeight as String] as? Int,
+          (1...20_000).contains(width), (1...20_000).contains(height),
+          width * height <= 80_000_000 else { throw VaultError.document }
+    let thumbnailOptions: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: limit,
+    ]
+    guard let pixels = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else {
+      throw VaultError.document
+    }
+    return pixels
   }
 
   private func extractPages(_ bytes: Data) throws -> [[String: Any]] {
     guard let pdf = PDFDocument(data: bytes), !pdf.isLocked,
-          (1...40).contains(pdf.pageCount) else { throw VaultError.pdf }
+          (1...40).contains(pdf.pageCount) else { throw VaultError.document }
     return (0..<pdf.pageCount).map { index in
       autoreleasepool {
         var text = ""
@@ -259,19 +321,83 @@ import Vision
     page.draw(with: .mediaBox, to: image)
     guard let pixels = image.makeImage() else { return nil }
 
-    let request = VNRecognizeTextRequest()
-    request.recognitionLevel = .accurate
-    request.recognitionLanguages = ["es-ES", "en-US"]
-    request.usesLanguageCorrection = false
-    guard (try? VNImageRequestHandler(cgImage: pixels, options: [:]).perform([request])) != nil else { return nil }
-    return request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    return recognize(pixels)
   }
 
-  private func viewPdf(_ bytes: Data, result: FlutterResult) {
-    guard bytes.count <= maxBytes, let pdf = PDFDocument(data: bytes), let presenter else {
-      result(failure("PDF"))
+  private func recognize(_ pixels: CGImage) -> String? {
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    if let supported = try? request.supportedRecognitionLanguages() {
+      let spanish = supported.first { $0 == "es-ES" } ?? supported.first { $0.hasPrefix("es") }
+      let preferred = [spanish, supported.contains("en-US") ? "en-US" : nil].compactMap { $0 }
+      if !preferred.isEmpty { request.recognitionLanguages = preferred }
+    }
+    request.usesLanguageCorrection = false
+    guard (try? VNImageRequestHandler(cgImage: pixels, options: [:]).perform([request])) != nil else { return nil }
+
+    // Vision can return each column of a printed row as a separate observation.
+    let observations = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+    var rows: [[VNRecognizedTextObservation]] = []
+    for observation in observations {
+      let box = observation.boundingBox
+      if let last = rows.last?.first?.boundingBox,
+         abs(last.midY - box.midY) <= min(last.height, box.height) * 0.4 {
+        rows[rows.count - 1].append(observation)
+      } else {
+        rows.append([observation])
+      }
+    }
+    return rows.map { row in
+      row.sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+        .compactMap { $0.topCandidates(1).first?.string }
+        .joined(separator: "\t")
+    }.joined(separator: "\n")
+  }
+
+  private func viewDocument(_ bytes: Data, page: Int, result: @escaping FlutterResult) {
+    guard bytes.count <= maxBytes, let presenter else {
+      result(failure("DOCUMENT"))
       return
     }
+    if bytes.starts(with: Data("%PDF-".utf8)) {
+      guard let pdf = PDFDocument(data: bytes), !pdf.isLocked else {
+        result(failure("DOCUMENT"))
+        return
+      }
+      let pdfView = PDFView(frame: .zero)
+      pdfView.document = pdf
+      pdfView.autoScales = true
+      pdfView.backgroundColor = .systemBackground
+      presentOriginal(pdfView, from: presenter) {
+        if page > 0, page <= pdf.pageCount, let target = pdf.page(at: page - 1) {
+          pdfView.go(to: target)
+        }
+      }
+      result(nil)
+      return
+    }
+
+    let generation = presentationGeneration
+    worker.async {
+      let pixels = try? self.imageThumbnail(bytes, limit: 3500)
+      DispatchQueue.main.async {
+        guard generation == self.presentationGeneration, self.presenter === presenter else {
+          result(nil)
+          return
+        }
+        guard let pixels else {
+          result(self.failure("DOCUMENT"))
+          return
+        }
+        self.presentOriginal(OriginalImageView(image: UIImage(cgImage: pixels)), from: presenter)
+        result(nil)
+      }
+    }
+  }
+
+  private func presentOriginal(
+    _ original: UIView, from presenter: UIViewController, completion: (() -> Void)? = nil
+  ) {
     let sheet = UIViewController()
     sheet.title = "Documento original"
     sheet.navigationItem.rightBarButtonItem = UIBarButtonItem(
@@ -279,21 +405,47 @@ import Vision
       primaryAction: UIAction { [weak sheet] _ in sheet?.dismiss(animated: true) },
       menu: nil
     )
-    let pdfView = PDFView(frame: .zero)
-    pdfView.document = pdf
-    pdfView.autoScales = true
-    pdfView.backgroundColor = .systemBackground
-    pdfView.translatesAutoresizingMaskIntoConstraints = false
-    sheet.view.addSubview(pdfView)
+    original.translatesAutoresizingMaskIntoConstraints = false
+    sheet.view.backgroundColor = .systemBackground
+    sheet.view.addSubview(original)
     NSLayoutConstraint.activate([
-      pdfView.leadingAnchor.constraint(equalTo: sheet.view.leadingAnchor),
-      pdfView.trailingAnchor.constraint(equalTo: sheet.view.trailingAnchor),
-      pdfView.topAnchor.constraint(equalTo: sheet.view.safeAreaLayoutGuide.topAnchor),
-      pdfView.bottomAnchor.constraint(equalTo: sheet.view.bottomAnchor),
+      original.leadingAnchor.constraint(equalTo: sheet.view.leadingAnchor),
+      original.trailingAnchor.constraint(equalTo: sheet.view.trailingAnchor),
+      original.topAnchor.constraint(equalTo: sheet.view.safeAreaLayoutGuide.topAnchor),
+      original.bottomAnchor.constraint(equalTo: sheet.view.bottomAnchor),
     ])
-    presenter.present(UINavigationController(rootViewController: sheet), animated: true)
-    result(nil)
+    presenter.present(UINavigationController(rootViewController: sheet), animated: true, completion: completion)
   }
 }
 
-private enum VaultError: Error { case key, pdf }
+private enum VaultError: Error { case key, document }
+
+private final class OriginalImageView: UIScrollView, UIScrollViewDelegate {
+  private let imageView: UIImageView
+
+  init(image: UIImage) {
+    imageView = UIImageView(image: image)
+    super.init(frame: .zero)
+    delegate = self
+    minimumZoomScale = 1
+    maximumZoomScale = 5
+    backgroundColor = .systemBackground
+    imageView.contentMode = .scaleAspectFit
+    imageView.isAccessibilityElement = true
+    imageView.accessibilityLabel = "Imagen original"
+    imageView.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(imageView)
+    NSLayoutConstraint.activate([
+      imageView.leadingAnchor.constraint(equalTo: contentLayoutGuide.leadingAnchor),
+      imageView.trailingAnchor.constraint(equalTo: contentLayoutGuide.trailingAnchor),
+      imageView.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor),
+      imageView.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor),
+      imageView.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor),
+      imageView.heightAnchor.constraint(equalTo: frameLayoutGuide.heightAnchor),
+    ])
+  }
+
+  required init?(coder: NSCoder) { return nil }
+
+  func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+}

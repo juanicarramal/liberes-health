@@ -207,7 +207,7 @@ class _DashboardState extends State<Dashboard> {
                     value: 2,
                     child: Text('Agregar evento clínico'),
                   ),
-                  PopupMenuItem(value: 3, child: Text('Importar PDF')),
+                  PopupMenuItem(value: 3, child: Text('Importar estudio')),
                 ],
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -565,7 +565,7 @@ class _QuickActions extends StatelessWidget {
         const Divider(color: border, height: 1),
         EntryRow(
           icon: Icons.upload_file_outlined,
-          title: 'Importar PDF',
+          title: 'Importar estudio',
           detail: 'Estudio o análisis de laboratorio',
           onTap: document,
           color: rust,

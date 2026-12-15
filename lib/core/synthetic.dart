@@ -1,6 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
+
+import 'document.dart';
 import 'ledger.dart';
 import 'models.dart';
 
@@ -83,7 +85,7 @@ Ledger demoLedger({DateTime? today}) {
   return ledger;
 }
 
-PdfImport syntheticPdf() {
+DocumentImport syntheticPdf() {
   const lines = [
     'INFORME SINTETICO - SIN DATOS REALES',
     'Laboratorio: Laboratorio Sintetico',
@@ -112,9 +114,34 @@ PdfImport syntheticPdf() {
     pdf.write('${offset.toString().padLeft(10, '0')} 00000 n \n');
   }
   pdf.write('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n');
-  return PdfImport(
+  return DocumentImport(
     'Análisis sintético.pdf',
     Uint8List.fromList(ascii.encode(pdf.toString())),
     [(number: 1, text: lines.join('\n'), method: 'fixture')],
+  );
+}
+
+const syntheticLabImageAsset = 'assets/synthetic/laboratorio.png';
+
+const syntheticLabImageText =
+    'INFORME SINTÉTICO · SIN DATOS REALES\n'
+    'Laboratorio: Laboratorio Sintético\n'
+    'Fecha de extracción: 8/12/2026 08:30\n'
+    'Fecha de informe: 09/12/2026\n'
+    'Determinación\tResultado\tUnidad\tReferencia\n'
+    'Glucemia en ayunas\t94\tmg/dL\t70 - 99\n'
+    'Hemoglobina glicosilada\t5,4\t%\t4,0 - 5,6\n'
+    'Glóbulos blancos\t8.450\t/mm³\t4.000 - 10.000\n'
+    'Colesterol HDL\t52\tmg/dL\t40 - 90\n'
+    'TSH ultrasensible\t1,24\tµUI/mL\t0,40 - 4,00';
+
+Future<DocumentImport> syntheticLabImage() async {
+  final data = await rootBundle.load(syntheticLabImageAsset);
+  return DocumentImport(
+    'Laboratorio sintético.png',
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    const [
+      (number: 1, text: syntheticLabImageText, method: 'fixture sintético'),
+    ],
   );
 }

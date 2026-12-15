@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'document.dart';
 import 'ledger.dart';
 import 'native_vault.dart';
 
@@ -16,10 +17,12 @@ Future<Ledger> openPrivateVault() async {
   return Ledger(EncryptedStore(info['path']!, info['key']!));
 }
 
-Future<PdfImport?> selectPdf() async {
-  final file = await _platform.invokeMapMethod<String, dynamic>('selectPdf');
+Future<DocumentImport?> selectDocument() async {
+  final file = await _platform.invokeMapMethod<String, dynamic>(
+    'selectDocument',
+  );
   if (file == null) return null;
-  return PdfImport(
+  return DocumentImport(
     file['name'] as String,
     file['bytes'] as Uint8List,
     (file['pages'] as List)
@@ -34,5 +37,5 @@ Future<PdfImport?> selectPdf() async {
   );
 }
 
-Future<void> viewPdf(Uint8List bytes) =>
-    _platform.invokeMethod<void>('viewPdf', bytes);
+Future<void> viewDocument(Uint8List bytes, {int page = 1}) => _platform
+    .invokeMethod<void>('viewDocument', {'bytes': bytes, 'page': page});

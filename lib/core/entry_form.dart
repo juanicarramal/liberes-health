@@ -54,6 +54,7 @@ Future<void> showEntryForm(
   required List<InputSpec> fields,
   required void Function(Map<String, String>) onSave,
   String? description,
+  Widget? descriptionAction,
   String? checkLabel,
   String submit = 'Guardar registro',
 }) => showDialog<void>(
@@ -61,6 +62,7 @@ Future<void> showEntryForm(
   builder: (context) => _EntryForm(
     title: title,
     description: description,
+    descriptionAction: descriptionAction,
     fields: fields,
     onSave: onSave,
     checkLabel: checkLabel,
@@ -74,11 +76,13 @@ class _EntryForm extends StatefulWidget {
     required this.fields,
     required this.onSave,
     required this.description,
+    required this.descriptionAction,
     required this.checkLabel,
     required this.submit,
   });
   final String title, submit;
   final String? description, checkLabel;
+  final Widget? descriptionAction;
   final List<InputSpec> fields;
   final void Function(Map<String, String>) onSave;
 
@@ -148,6 +152,8 @@ class _EntryFormState extends State<_EntryForm> {
                 ),
                 const SizedBox(height: 16),
               ],
+              if (widget.descriptionAction case final action?)
+                Align(alignment: Alignment.centerLeft, child: action),
               for (final field in widget.fields)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),

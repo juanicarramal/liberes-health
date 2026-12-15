@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'document.dart';
 import 'ledger.dart';
 import 'models.dart';
 
