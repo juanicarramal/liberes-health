@@ -1,0 +1,66 @@
+# Liberes Health
+
+Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 define la arquitectura y el plan. HEALTH01 entrega un primer corte para QA local de iOS con una demo web de datos sintéticos.
+
+## Primer corte
+
+- Perfil, dashboard, historia clínica, registros de peso y medicación, y tendencias.
+- Importación de PDF desde Archivos en iOS. El PDF permanece en el almacén cifrado. PDFKit lee texto embebido y Apple Vision procesa páginas escaneadas. Cada resultado extraído se revisa antes de pasar al registro.
+- Rutinas de un ejercicio por equipamiento y lugar. Cada ejercicio requiere aprobación. El registro de sesión admite series uniformes, repeticiones, carga, RPE, descanso, duración y dolor informado.
+- Vista web con todos los flujos de demostración y memoria temporal. **Usá solo datos y PDF sintéticos.** La extracción OCR de archivos elegidos por el usuario requiere iOS. En la demo, **Documentos → Usar PDF sintético** trae dos candidatos con evidencia de origen.
+
+## Desarrollo y QA
+
+SDK fijado para esta entrega en Flutter estable **3.50.3** con Dart **3.14.3**. Los pasos de instalación descargan dependencias y artefactos de compilación. El uso en iOS funciona sin cuenta ni servidor.
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+flutter build web --no-web-resources-cdn
+```
+
+En macOS con Xcode, CocoaPods disponible para el fallback de plugins y dispositivo iOS 15 o posterior:
+
+```sh
+flutter doctor -v
+flutter build ios --simulator
+flutter devices
+flutter run -d <id-del-iphone>
+flutter test integration_test -d <id-del-dispositivo>
+```
+
+Para iPhone físico, elegí un equipo de firma en `ios/Runner.xcworkspace` y un identificador disponible. Configurá un código de desbloqueo del dispositivo y, si está disponible, Face ID o Touch ID. La opción **Explorar con datos sintéticos** permite recorrer la interfaz del simulador aunque no se pueda autenticar el almacén. Usá archivos de prueba en **En mi iPhone** para probar sin red.
+
+### Evidencia de esta entrega
+
+| Chequeo | Resultado |
+| --- | --- |
+| `flutter analyze` | Pasó sin hallazgos |
+| `flutter test` | 9 pruebas pasaron. Incluye rechazo de clave incorrecta, reapertura, preservación del original PDF, atomicidad, formularios y revisión humana, además del flujo de integración compartido que reabre el almacén desde el host de pruebas |
+| Web | Compilación de release y verificación en Chromium a 1440 px y 390 px. En ambos tamaños, la carga inicial se sirvió desde el mismo origen |
+| iOS | El host de esta entrega es Linux sin Xcode. `flutter build ios` no está disponible en este host. Compilación, firma, Keychain, Archivos y Vision quedan para QA en macOS y dispositivo |
+
+### Recorrido de QA en iPhone
+
+1. Desbloqueá el almacén, guardá un alias, dos pesos con coma decimal, una medicación de prueba y un evento clínico. Llevá la app al fondo, volvé a autenticarte y verificá que todo reaparece, también después de cerrar el proceso.
+2. Importá un PDF generado con texto y otro escaneado. Confirmá que el original abre y que el selector se puede cancelar. Revisá y corregí un candidato contra su página, y verificá que recién entonces aparece en Laboratorio y Tendencias. Probá un informe ambiguo, un archivo bloqueado y otro de más de 12 MB.
+3. Creá una rutina, aprobá el ejercicio y registrá una sesión. Cambiá las restricciones en Perfil y verificá que la sesión siguiente vuelve a pedir aprobación.
+4. Bloqueá el dispositivo y probá el rechazo de autenticación. Revisá la vista del selector de apps, la protección de archivos y la persistencia en un dispositivo con firma válida.
+
+Para preparar un PDF sintético fuera de la app, imprimí localmente a PDF estas líneas y usá esa copia en Archivos.
+
+```text
+INFORME SINTÉTICO — SIN DATOS REALES
+Laboratorio: Laboratorio Sintético
+Fecha de muestra: 08/12/2026
+Glucosa: 91 mg/dL 70 - 99
+Hemoglobina: 13,2 g/dL 12,0 - 16,0
+```
+
+## Documentación
+
+- [Plan maestro](docs/MASTER-PLAN.md) y [roadmap](docs/ROADMAP.md)
+- [Auditoría open source](docs/OPEN-SOURCE-AUDIT.md)
+- [Arquitectura](docs/ARCHITECTURE.md) y [modelo de datos](docs/DATA-MODEL.md)
+- [Seguridad y privacidad](docs/SECURITY-PRIVACY.md) y [seguridad clínica](docs/CLINICAL-SAFETY.md)
