@@ -1,0 +1,16 @@
+{
+  "name": "Liberes Health",
+  "short_name": "Liberes",
+  "lang": "es-AR",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f8f7fb",
+  "theme_color": "#6746ad",
+  "description": "Demostración de Liberes Health con datos sintéticos.",
+  "icons": [
+    {"src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,0 +1,260 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/design.dart';
+import '../../core/entry_form.dart';
+import '../../core/ledger.dart';
+import '../../core/models.dart';
+
+String kindName(Kind kind) => switch (kind) {
+  Kind.profile => 'Perfil',
+  Kind.weight => 'Peso',
+  Kind.medication => 'Medicación',
+  Kind.history => 'Historia clínica',
+  Kind.document => 'Documento',
+  Kind.biomarker => 'Biomarcador',
+  Kind.routine => 'Rutina',
+  Kind.session => 'Entrenamiento',
+};
+
+IconData kindIcon(Kind kind) => switch (kind) {
+  Kind.profile => Icons.person_outline_rounded,
+  Kind.weight => Icons.monitor_weight_outlined,
+  Kind.medication => Icons.medication_outlined,
+  Kind.history => Icons.history_rounded,
+  Kind.document => Icons.description_outlined,
+  Kind.biomarker => Icons.science_outlined,
+  Kind.routine || Kind.session => Icons.fitness_center_rounded,
+};
+
+String recordTitle(Record r) => switch (r.kind) {
+  Kind.weight => '${decimal(r.number('value')!)} kg',
+  Kind.medication || Kind.biomarker => r.text('name'),
+  Kind.profile => r.text('name'),
+  _ => r.text('title'),
+};
+
+String recordDetail(Record r) => switch (r.kind) {
+  Kind.weight => r.text('note'),
+  Kind.medication => r.text('detail'),
+  Kind.history => r.text('type'),
+  Kind.biomarker => '${r.text('rawValue')} ${r.text('unit')}',
+  Kind.session =>
+    '${r.text('exercise')} · ${r.number('sets')?.round() ?? 0} × ${r.number('reps')?.round() ?? 0}',
+  Kind.routine => r.text('equipment'),
+  _ => '',
+};
+
+Future<void> showRecord(BuildContext context, Record record) {
+  final details = <(String, String)>[
+    ('Fecha', shortDate(record.date)),
+    ('Origen', record.origin.label),
+    ('Registro', recordDetail(record)),
+    if (record.kind == Kind.medication) ('Observaciones', record.text('note')),
+    if (record.kind == Kind.history) ('Notas', record.text('note')),
+    if (record.kind == Kind.biomarker) ...[
+      ('Laboratorio', record.text('lab')),
+      ('Referencia del informe', record.text('reference')),
+      if (record.number('page') != null)
+        ('Página del PDF', record.number('page')!.round().toString()),
+      ('Evidencia original', record.text('evidence')),
+      (
+        'Resultado original',
+        '${record.text('originalValue')} ${record.text('originalUnit')}'.trim(),
+      ),
+    ],
+    if (record.kind == Kind.session) ...[
+      ('Carga', _quantity(record, 'load', 'kg')),
+      ('RPE informado', _quantity(record, 'rpe', '/ 10')),
+      ('Descanso', _quantity(record, 'rest', 's')),
+      ('Duración', _quantity(record, 'duration', 'min')),
+      ('Dolor informado', _quantity(record, 'pain', '/ 10')),
+    ],
+  ];
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(recordTitle(record)),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (label, value) in details)
+                if (value.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        SelectableText(value),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cerrar'),
+        ),
+      ],
+    ),
+  );
+}
+
+String _quantity(Record record, String key, String unit) =>
+    record.number(key) == null ? '' : '${decimal(record.number(key)!)} $unit';
+
+Future<void> addWeight(BuildContext context, Ledger ledger) => showEntryForm(
+  context,
+  title: 'Registrar peso',
+  fields: [
+    InputSpec(
+      'value',
+      'Peso (kg)',
+      numeric: true,
+      validate: (s) => checkDecimal(s, min: 0.01),
+    ),
+    dateInput(),
+    const InputSpec('note', 'Nota opcional', required: false, multiline: true),
+  ],
+  onSave: (f) => ledger.save(
+    ledger.create(Kind.weight, {
+      'value': parseDecimal(f['value']!),
+      'note': f['note'],
+    }, date: parseDay(f['date']!)),
+  ),
+);
+
+Future<void> addMedication(
+  BuildContext context,
+  Ledger ledger,
+) => showEntryForm(
+  context,
+  title: 'Registrar medicación',
+  description: 'Registrá una medicación indicada o una toma que ya realizaste.',
+  fields: [
+    const InputSpec('name', 'Nombre de la medicación'),
+    const InputSpec('detail', 'Dosis o toma informada', required: false),
+    dateInput(),
+    const InputSpec('note', 'Observaciones', required: false, multiline: true),
+  ],
+  onSave: (f) => ledger.save(
+    ledger.create(Kind.medication, f, date: parseDay(f['date']!)),
+  ),
+);
+
+Future<void> addHistory(BuildContext context, Ledger ledger) => showEntryForm(
+  context,
+  title: 'Agregar a la historia clínica',
+  fields: [
+    const InputSpec('title', 'Título'),
+    const InputSpec(
+      'type',
+      'Tipo de evento',
+      options: ['Consulta', 'Síntoma', 'Antecedente', 'Estudio', 'Otro'],
+    ),
+    dateInput(),
+    const InputSpec('note', 'Notas', required: false, multiline: true),
+  ],
+  onSave: (f) =>
+      ledger.save(ledger.create(Kind.history, f, date: parseDay(f['date']!))),
+);
+
+class RecordsPage extends StatelessWidget {
+  const RecordsPage(this.ledger, this.kind, {super.key});
+  final Ledger ledger;
+  final Kind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, description, label, action) = switch (kind) {
+      Kind.weight => (
+        'Peso',
+        'Tus mediciones de peso registradas.',
+        'Registrar peso',
+        addWeight,
+      ),
+      Kind.medication => (
+        'Medicación',
+        'Registro personal de medicamentos y tomas.',
+        'Registrar medicación',
+        addMedication,
+      ),
+      _ => (
+        'Historia clínica',
+        'Consultas, síntomas, estudios y antecedentes en orden cronológico.',
+        'Agregar evento',
+        addHistory,
+      ),
+    };
+    final records = kind == Kind.history
+        ? ledger.activity
+              .where(
+                (r) => [
+                  Kind.history,
+                  Kind.medication,
+                  Kind.biomarker,
+                ].contains(r.kind),
+              )
+              .toList()
+        : ledger.records(kind);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeading(
+          title,
+          description: description,
+          action: FilledButton.icon(
+            onPressed: () => action(context, ledger),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(label),
+          ),
+        ),
+        const SizedBox(height: 24),
+        if (records.isEmpty)
+          EmptyState(
+            kindIcon(kind),
+            'Todavía no hay registros',
+            'Agregá el primer registro para empezar.',
+          )
+        else
+          Panel(
+            child: Column(
+              children: [
+                for (var i = 0; i < records.length; i++) ...[
+                  if (i > 0) const Divider(color: border, height: 1),
+                  EntryRow(
+                    icon: kindIcon(records[i].kind),
+                    title: recordTitle(records[i]),
+                    detail: [
+                      shortDate(records[i].date),
+                      recordDetail(records[i]),
+                      records[i].origin.label,
+                    ].where((s) => s.isNotEmpty).join(' · '),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: muted,
+                    ),
+                    onTap: () => showRecord(context, records[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
