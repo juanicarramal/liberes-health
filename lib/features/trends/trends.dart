@@ -43,6 +43,7 @@ class TrendsPage extends StatefulWidget {
 
 class _TrendsPageState extends State<TrendsPage> {
   String? _selected;
+  String? _selectedComposition;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +58,24 @@ class _TrendsPageState extends State<TrendsPage> {
     final labs = selected == null
         ? <Record>[]
         : trendRecords(widget.ledger, Kind.biomarker, biomarker: selected);
+    final compositionGroups = {
+      for (final record in widget.ledger.records(Kind.composition))
+        '${record.text('name').trim().toLowerCase()} · ${record.text('unit').trim()}':
+            '${record.text('name')} · ${record.text('unit')}',
+    };
+    final selectedComposition =
+        compositionGroups.containsKey(_selectedComposition)
+        ? _selectedComposition
+        : compositionGroups.keys.firstOrNull;
+    final composition = selectedComposition == null
+        ? <Record>[]
+        : trendRecords(
+            widget.ledger,
+            Kind.composition,
+            biomarker: selectedComposition,
+          );
     final sessions = widget.ledger.records(Kind.session);
+    final sleep = trendRecords(widget.ledger, Kind.sleep);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -102,6 +120,47 @@ class _TrendsPageState extends State<TrendsPage> {
                         )
                         .toList(),
                     onChanged: (value) => setState(() => _selected = value),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 16),
+        TrendPanel(
+          title: 'Duración del sueño',
+          subtitle: 'Horas informadas por noche',
+          records: sleep,
+          unit: 'h',
+          emptyText: 'Registrá tus horas de sueño para ver la evolución.',
+        ),
+        const SizedBox(height: 16),
+        TrendPanel(
+          title: 'Composición corporal',
+          subtitle:
+              'Mediciones declaradas; las unidades se mantienen separadas.',
+          records: composition,
+          unit: composition.firstOrNull?.text('unit') ?? '',
+          emptyText: 'Registrá una medición de composición para verla acá.',
+          action: compositionGroups.isEmpty
+              ? null
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 190),
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: selectedComposition,
+                    underline: const SizedBox(),
+                    items: compositionGroups.entries
+                        .map(
+                          (e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(
+                              e.value,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _selectedComposition = value),
                   ),
                 ),
         ),

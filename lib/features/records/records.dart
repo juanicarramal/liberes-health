@@ -14,6 +14,10 @@ String kindName(Kind kind) => switch (kind) {
   Kind.biomarker => 'Biomarcador',
   Kind.routine => 'Rutina',
   Kind.session => 'Entrenamiento',
+  Kind.sleep => 'Sueño',
+  Kind.symptom => 'Síntoma',
+  Kind.composition => 'Composición corporal',
+  Kind.medicationUse => 'Toma',
 };
 
 IconData kindIcon(Kind kind) => switch (kind) {
@@ -24,12 +28,18 @@ IconData kindIcon(Kind kind) => switch (kind) {
   Kind.document => Icons.description_outlined,
   Kind.biomarker => Icons.science_outlined,
   Kind.routine || Kind.session => Icons.fitness_center_rounded,
+  Kind.sleep => Icons.bedtime_outlined,
+  Kind.symptom => Icons.sick_outlined,
+  Kind.composition => Icons.monitor_weight_outlined,
+  Kind.medicationUse => Icons.medication_outlined,
 };
 
 String recordTitle(Record r) => switch (r.kind) {
   Kind.weight => '${decimal(r.number('value')!)} kg',
   Kind.medication || Kind.biomarker => r.text('name'),
   Kind.profile => r.text('name'),
+  Kind.sleep => 'Sueño · ${decimal(r.number('duration') ?? 0)} h',
+  Kind.symptom || Kind.composition || Kind.medicationUse => r.text('name'),
   _ => r.text('title'),
 };
 
@@ -41,6 +51,11 @@ String recordDetail(Record r) => switch (r.kind) {
   Kind.session =>
     '${r.text('exercise')} · ${r.number('sets')?.round() ?? 0} × ${r.number('reps')?.round() ?? 0}',
   Kind.routine => r.text('equipment'),
+  Kind.sleep => r.text('quality'),
+  Kind.symptom =>
+    'Intensidad informada ${r.number('severity')?.round() ?? 0}/10 · ${r.text('bodyArea')}',
+  Kind.composition => '${decimal(r.number('value') ?? 0)} ${r.text('unit')}',
+  Kind.medicationUse => '${r.text('detail')} ${r.text('route')}'.trim(),
   _ => '',
 };
 
@@ -74,6 +89,22 @@ Future<void> showRecord(BuildContext context, Record record) {
       ('Duración', _quantity(record, 'duration', 'min')),
       ('Dolor informado', _quantity(record, 'pain', '/ 10')),
     ],
+    if ([
+      Kind.sleep,
+      Kind.symptom,
+      Kind.composition,
+      Kind.medicationUse,
+    ].contains(record.kind))
+      ('Observaciones', record.text('note')),
+    if (record.kind == Kind.symptom)
+      ('Zona o contexto', record.text('bodyArea')),
+    if (record.kind == Kind.sleep)
+      (
+        'Duración informada',
+        '${decimal(record.number('duration') ?? 0)} horas',
+      ),
+    if (record.kind == Kind.medicationUse)
+      ('Vía informada', record.text('route')),
   ];
   return showDialog<void>(
     context: context,
@@ -211,6 +242,8 @@ class RecordsPage extends StatelessWidget {
                 (r) => [
                   Kind.history,
                   Kind.medication,
+                  Kind.medicationUse,
+                  Kind.symptom,
                   Kind.biomarker,
                 ].contains(r.kind),
               )

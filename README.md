@@ -7,6 +7,7 @@ Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 defin
 - Perfil, dashboard, historia clínica, registros de peso y medicación, y tendencias.
 - Importación de JPEG, PNG, HEIC/HEIF y PDF desde Archivos en iOS. Los originales permanecen en el almacén cifrado. PDFKit lee texto embebido y Apple Vision procesa imágenes y páginas escaneadas. Cada resultado extraído se revisa antes de pasar al registro.
 - Rutinas de un ejercicio por equipamiento y lugar. Cada ejercicio requiere aprobación. El registro de sesión admite series uniformes, repeticiones, carga, RPE, descanso, duración y dolor informado.
+- HEALTH04 primer corte: registro local declarado de sueño, síntomas, composición corporal y tomas ya realizadas. No conecta todavía con HealthKit ni programa recordatorios.
 - Vista web con todos los flujos de demostración y memoria temporal. **Usá solo datos y PDF sintéticos.** La extracción OCR de archivos elegidos por el usuario requiere iOS. En la demo, **Documentos → Usar imagen sintética** permite comprobar el flujo con transcripción preparada; también hay un PDF sintético.
 
 ## Desarrollo y QA
@@ -37,9 +38,11 @@ Para iPhone físico, elegí un equipo de firma en `ios/Runner.xcworkspace` y un 
 | Chequeo | Resultado |
 | --- | --- |
 | `flutter analyze` | Pasó sin hallazgos |
-| `flutter test` | 16 pruebas pasaron. Incluye parser argentino, canal simulado, preservación del PNG sintético y del PDF original, deduplicación, compatibilidad con documentos previos, atomicidad y revisión humana tras reabrir el almacén cifrado |
+| `flutter test` | 18 pruebas pasaron en la validación previa a HEALTH04. Incluye parser argentino, canal simulado, preservación del PNG sintético y del PDF original, deduplicación, compatibilidad con documentos previos, atomicidad y revisión humana tras reabrir el almacén cifrado |
 | Web | Compilación de release y recorrido en Chromium a 1440 px. Se abrió el PNG original, se confirmó un resultado que estaba pendiente y se verificó el alta en Laboratorio. Los recursos se sirvieron desde el mismo origen |
 | iOS | El host de esta entrega es Linux sin Xcode. `flutter build ios` no está disponible en este host. Compilación, firma, Keychain, Archivos y Vision quedan para QA en macOS y dispositivo |
+
+Validación actual de HEALTH04: `flutter analyze` sin hallazgos y `flutter test --no-pub` con **19 pruebas aprobadas**. La ejecución requirió permitir al SDK escribir su configuración temporal fuera del workspace. El acceso a iOS continúa pendiente de macOS/Xcode.
 
 ### Recorrido de QA en iPhone
 

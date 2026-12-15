@@ -16,6 +16,10 @@
 | `biomarker` | Nombre, resultado literal y numérico, unidad, referencia y laboratorio. Si se revisó, agrega documento, posición del candidato, página, método, evidencia original, rango de líneas cuando está disponible, valor/unidad/fecha/laboratorio/referencia originales y fecha de revisión |
 | `routine` | Título, ejercicio, lugar, equipo, aprobación y restricciones consideradas |
 | `session` | Rutina, ejercicio, series, repeticiones uniformes, carga, RPE, descanso, duración y dolor |
+| `sleep` | Horas, calidad percibida y observaciones declaradas |
+| `symptom` | Nombre, intensidad informada (0–10), zona/contexto y nota. No representa diagnóstico |
+| `composition` | Nombre de medición, valor y unidad declarados, con método/nota opcional |
+| `medicationUse` | Medicamento, cantidad/dosis textual, vía y nota de una toma ya realizada; no es una prescripción |
 
 ## Semántica y mapeo
 

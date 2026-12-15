@@ -9,6 +9,10 @@ enum Kind {
   biomarker,
   routine,
   session,
+  sleep,
+  symptom,
+  composition,
+  medicationUse,
 }
 
 enum Origin {

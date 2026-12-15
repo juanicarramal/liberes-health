@@ -12,6 +12,7 @@ import 'features/profile/profile.dart';
 import 'features/records/records.dart';
 import 'features/training/training.dart';
 import 'features/trends/trends.dart';
+import 'features/wellness/wellness.dart';
 import 'core/models.dart';
 
 void main() => runApp(const LiberesApp());
@@ -180,6 +181,7 @@ enum Destination {
   medication('Medicación', Icons.medication_outlined),
   weight('Peso', Icons.monitor_weight_outlined),
   training('Entrenamiento', Icons.fitness_center_rounded),
+  wellness('Sueño y bienestar', Icons.bedtime_outlined),
   trends('Tendencias', Icons.insights_rounded),
   profile('Mi perfil', Icons.person_outline_rounded),
   export('Exportar datos', Icons.ios_share_rounded);
@@ -223,6 +225,7 @@ class _HealthShellState extends ConsumerState<HealthShell> {
           Destination.medication => RecordsPage(ledger, Kind.medication),
           Destination.weight => RecordsPage(ledger, Kind.weight),
           Destination.training => TrainingPage(ledger),
+          Destination.wellness => WellnessPage(ledger),
           Destination.trends => TrendsPage(ledger),
           Destination.profile => ProfilePage(ledger, lock: widget.lock),
           Destination.export => ExportPage(ledger),
@@ -371,6 +374,7 @@ class _Sidebar extends StatelessWidget {
               const SizedBox(height: 13),
               const _NavLabel('ACTIVIDAD'),
               _button(Destination.training),
+              _button(Destination.wellness),
               _button(Destination.export),
             ],
           ),
