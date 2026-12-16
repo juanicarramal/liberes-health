@@ -8,6 +8,7 @@
 | HEALTH03 | Bundle FHIR R4, exportación con consentimiento, backups cifrados y restauración | Validador HL7 local, ida y vuelta documentada, restauración en otro equipo y fallos parciales reproducibles | ✅ |
 | HEALTH04 | Captura local de sueño, composición, síntomas y tomas realizadas (primer corte); HealthKit de lectura (15 tipos) y recordatorios locales | 21 tests pasando, adaptadores iOS nativos completos, consentimiento por tipo, notificaciones programables | ✅ |
 | HEALTH05 | Rutinas de varios ejercicios con series heterogéneas, progresión, nutrición, hidratación, hábitos y sustancias | Multi-ejercicio implementado, series heterogéneas, panel progresión, datos sintéticos con sobrecarga progresiva | ✅ (core) |
+| **HI04-MVP** | **Catálogo 30+ ejercicios con fichas en español, motor determinístico de rutinas, onboarding editable, timer configurable, nutrición offline con base sintética, insights cruzados Training/Wellness/Nutrition** | **Motor offline sin IA/red, 30+ tests nuevos, correlations con limitaciones explícitas, documentación HI01** | ✅ |
 | HEALTH06 | Correlaciones descriptivas e IA opcional en dispositivo | Motor local y UI descriptiva implementados; faltan validación estadística ampliada, autocorrelación, comparaciones múltiples y evaluación clínica | ⚠️ parcial |
 | HEALTH07 | Android, macOS y web privada | Adaptadores por plataforma y pruebas de cifrado, revocación, almacenamiento, OCR, restauración y compatibilidad | ⏳ |
 

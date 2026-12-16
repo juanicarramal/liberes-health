@@ -1,6 +1,6 @@
 # Liberes Health
 
-Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 define la arquitectura y el plan. HEALTH01 entrega el primer corte para QA local de iOS. HEALTH02 amplía la importación y la revisión de estudios. HEALTH03 completa backup cifrado y exportación FHIR R4. HEALTH04 primer corte: captura local y HealthKit. HEALTH05 rutinas multi-ejercicio con series heterogéneas.
+Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 define la arquitectura y el plan. HEALTH01 entrega el primer corte para QA local de iOS. HEALTH02 amplía la importación y la revisión de estudios. HEALTH03 completa backup cifrado y exportación FHIR R4. HEALTH04 primer corte: captura local y HealthKit. HEALTH05 rutinas multi-ejercicio con series heterogéneas. **HI04-MVP**: catálogo offline de ejercicios, motor determinístico de rutinas, onboarding editable, timer de sesión, nutrición con base sintética y insights cruzados.
 
 ## Estado actual
 
@@ -12,6 +12,7 @@ Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 defin
 | **HEALTH03** | Bundle FHIR R4, exportación con consentimiento, backups cifrados, restauración | Validador HL7 local, ida y vuelta, restauración en otro equipo, fallos parciales |
 | **HEALTH04** | Captura local: sueño, síntomas, composición, tomas, diario (alimentos, hidratación, hábitos, sustancias); HealthKit 15 tipos + notificaciones | 21 tests pasando, adaptadores iOS nativos, consentimiento por tipo |
 | **HEALTH05** | Rutinas multi-ejercicio, series heterogéneas (carga/reps/RPE/descanso por serie), progresión | Datos sintéticos con sobrecarga progresiva, panel tendencias |
+| **HI04-MVP** | Catálogo 30+ ejercicios con fichas en español, motor determinístico de rutinas, onboarding editable, timer configurable, nutrición offline, insights cruzados | Motor offline sin IA/red, base alimentos sintética, correlations con limitaciones |
 
 ## Primer corte completo (HEALTH01-03)
 
@@ -22,6 +23,55 @@ Aplicación personal de salud, historia clínica y entrenamiento. HEALTH00 defin
 - **Exportación FHIR R4** (Bundle collection) con consentimiento de portapapeles. Conserva procedencia y unidades.
 - HEALTH04 primer corte: registro local declarado de sueño, síntomas, composición corporal, tomas realizadas, diario alimentación/hidratación/hábitos/sustancias. HealthKit 15 tipos + notificaciones locales.
 - Vista web con todos los flujos de demostración y memoria temporal. **Usá solo datos y PDF sintéticos.** La extracción OCR de archivos elegidos por el usuario requiere iOS. En la demo, **Documentos → Usar imagen sintética** permite comprobar el flujo con transcripción preparada; también hay un PDF sintético.
+
+## HI04-MVP: Training y Nutrición offline
+
+### Catálogo de ejercicios (30+ ejercicios)
+
+Catálogo propio con fichas completas en español:
+
+- **4 tipos de equipamiento**: peso corporal, bandas elásticas, mancuernas, gimnasio
+- **8 grupos musculares**: pecho, espalda, hombros, brazos, core, piernas, glúteos, cuerpo completo
+- **Fichas detalladas**: instrucciones paso a paso, respiración, consejos, músculos trabajados, alternativas
+- **Búsqueda y filtros**: por nombre, músculo, equipamiento
+- **Sin medios externos**: solo texto, limitación registrada
+
+### Motor determinístico de rutinas
+
+Genera plantillas según nivel, objetivo, días, equipamiento y restricciones:
+
+- **Onboarding editable**: nivel (principiante/intermedio/avanzado), objetivo (fuerza/hipertrofia/resistencia/salud), días por semana, equipamiento, restricciones (rodillas, espalda, hombros, muñecas, sin saltos)
+- **Templates**: cuerpo completo para principiante (2–3 días no consecutivos), división push/pull/legs o torso/pierna para intermedio/avanzado
+- **Restricciones**: excluye ejercicios que pueden aggravar molestias informadas
+- **Parámetros**: series, rango de repeticiones, RPE objetivo, descanso entre series
+- **Explicación**: cada plantilla incluye justificación de selección y adaptaciones por restricciones
+- **Sin IA ni red**: algoritmo determinístico documentado, no es consejo clínico
+
+### Sesión guiada con timer
+
+- **Ejercicio a ejercicio**: muestra instrucciones, respiración y consejos
+- **Timer configurable**: pausa/reanudación, ajustes de ±15s/±30s, persistencia del estado
+- **Series heterogéneas**: carga, reps, RPE, dolor por serie (reutiliza HEALTH05)
+- **Guardar y salir**: progreso parcial se persiste, reanudable
+
+### Nutrición offline
+
+- **Base sintética local**: 25+ alimentos argentinos comunes (medialunas, empanadas, asado, mate, etc.)
+- **Estimaciones con incertidumbre**: cada alimento declara margen de error
+- **Diario de alimentación**: registro por comida (desayuno/almuerzo/merienda/cena), porciones editables
+- **Cálculo determinístico**: suma de macros (energía, proteínas, carbos, grasas) sobre base local
+- **Hidratación**: registro de agua con notas
+- **No reemplaza a un nutricionista**: datos sintéticos, no clínicos
+
+### Insights cruzados (HI00)
+
+Correlaciones descriptivas entre dominios con limitaciones explícitas:
+
+- **Sueño ↔ Entrenamiento**: correlación entre horas de sueño y volumen de entrenamiento (Pearson)
+- **Nutrición ↔ Entrenamiento**: correlación entre calorías estimadas y volumen
+- **Evidencia分级**: insuficiente (n < 7), débil (n < 14), moderada (n >= 14), fuerte (n >= 30)
+- **Limitaciones declaradas**: correlación no implica causalidad, datos declarados no medidos, variables no controladas
+- **No es diagnóstico**: solo descripción estadística con evidencia limitada
 
 ## Desarrollo y QA
 
