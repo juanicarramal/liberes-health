@@ -1,8 +1,7 @@
 /// Temporizador de descanso configurable con pausa/reanudación.
 ///
 /// Determinístico y local: no usa red ni notificaciones del sistema en
-/// modo demo. El estado de pausa se persiste en el Ledger para que la
-/// sesión sobreviva al cierre de la app (HEALTH05: persistencia tras cierre).
+/// modo demo. Persiste timestamps para reconstruir el estado al reabrir.
 library;
 
 import 'dart:async';
@@ -17,11 +16,15 @@ class SessionTimer extends StatefulWidget {
     required this.initialSeconds,
     this.onComplete,
     this.compact = false,
+    this.startTimestamp,
+    this.pauseTimestamp,
   });
 
   final int initialSeconds;
   final VoidCallback? onComplete;
   final bool compact;
+  final DateTime? startTimestamp;
+  final DateTime? pauseTimestamp;
 
   @override
   State<SessionTimer> createState() => SessionTimerState();
@@ -31,11 +34,31 @@ class SessionTimerState extends State<SessionTimer> {
   late int _remaining;
   Timer? _ticker;
   bool _running = false;
+  DateTime? _lastResume;
 
   @override
   void initState() {
     super.initState();
     _remaining = widget.initialSeconds;
+    _restoreState();
+  }
+
+  void _restoreState() {
+    // Restaura el estado desde timestamps si existen.
+    if (widget.startTimestamp != null && widget.pauseTimestamp == null) {
+      final elapsed = DateTime.now().difference(widget.startTimestamp!).inSeconds;
+      _remaining = (widget.initialSeconds - elapsed).clamp(0, widget.initialSeconds);
+      if (_remaining > 0) {
+        _lastResume = widget.startTimestamp;
+        _running = true;
+        _ticker?.cancel();
+        _ticker = Timer.periodic(const Duration(seconds: 1), _tick);
+      }
+    } else if (widget.startTimestamp != null && widget.pauseTimestamp != null) {
+      final elapsed = widget.pauseTimestamp!.difference(widget.startTimestamp!).inSeconds;
+      _remaining = (widget.initialSeconds - elapsed).clamp(0, widget.initialSeconds);
+      _running = false;
+    }
   }
 
   @override
@@ -59,14 +82,20 @@ class SessionTimerState extends State<SessionTimer> {
 
   void start() {
     if (_running || _remaining == 0) return;
-    setState(() => _running = true);
+    setState(() {
+      _running = true;
+      _lastResume = DateTime.now();
+    });
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 1), _tick);
   }
 
   void pause() {
     _ticker?.cancel();
-    setState(() => _running = false);
+    setState(() {
+      _running = false;
+      _lastResume = null;
+    });
   }
 
   void reset() {
@@ -74,6 +103,7 @@ class SessionTimerState extends State<SessionTimer> {
     setState(() {
       _remaining = widget.initialSeconds;
       _running = false;
+      _lastResume = null;
     });
   }
 
@@ -82,6 +112,7 @@ class SessionTimerState extends State<SessionTimer> {
     setState(() {
       _remaining = (_remaining + delta).clamp(0, 3600);
       _running = false;
+      _lastResume = null;
     });
   }
 
@@ -98,7 +129,7 @@ class SessionTimerState extends State<SessionTimer> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            icon: const Icon(Icons.remove_circle_outline, size: 20),
+            icon: const Icon(Icons.remove_circle_outline, size: 24),
             onPressed: () => adjust(-15),
             tooltip: 'Restar 15s',
             visualDensity: VisualDensity.compact,
@@ -106,35 +137,41 @@ class SessionTimerState extends State<SessionTimer> {
           Text(
             _display,
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: 24,
               fontWeight: FontWeight.w800,
               letterSpacing: -.5,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline, size: 20),
+            icon: const Icon(Icons.add_circle_outline, size: 24),
             onPressed: () => adjust(15),
             tooltip: 'Sumar 15s',
             visualDensity: VisualDensity.compact,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 8),
           if (_running)
-            IconButton(
-              icon: const Icon(Icons.pause_circle_outline, size: 28),
+            IconButton.filled(
+              icon: const Icon(Icons.pause_rounded, size: 28),
               onPressed: pause,
               tooltip: 'Pausar',
-              color: accent,
+              style: IconButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+              ),
             )
           else
-            IconButton(
-              icon: const Icon(Icons.play_circle_outline, size: 28),
+            IconButton.filled(
+              icon: const Icon(Icons.play_arrow_rounded, size: 28),
               onPressed: _remaining > 0 ? start : null,
               tooltip: 'Iniciar',
-              color: forest,
+              style: IconButton.styleFrom(
+                backgroundColor: forest,
+                foregroundColor: Colors.white,
+              ),
             ),
           IconButton(
-            icon: const Icon(Icons.replay_rounded, size: 20),
+            icon: const Icon(Icons.replay_rounded, size: 24),
             onPressed: reset,
             tooltip: 'Reiniciar',
             visualDensity: VisualDensity.compact,
@@ -148,47 +185,65 @@ class SessionTimerState extends State<SessionTimer> {
         Text(
           _display,
           style: const TextStyle(
-            fontSize: 42,
+            fontSize: 56,
             fontWeight: FontWeight.w800,
-            letterSpacing: -1.5,
+            letterSpacing: -2,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            IconButton.filledTonal(
+            FilledButton.tonalIcon(
               onPressed: () => adjust(-30),
               icon: const Icon(Icons.remove_rounded),
-              tooltip: 'Restar 30s',
+              label: const Text('30s'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 16),
             if (_running)
               FilledButton.icon(
                 onPressed: pause,
-                icon: const Icon(Icons.pause_rounded),
+                icon: const Icon(Icons.pause_rounded, size: 28),
                 label: const Text('Pausar'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
               )
             else
               FilledButton.icon(
                 onPressed: _remaining > 0 ? start : null,
-                icon: const Icon(Icons.play_arrow_rounded),
+                icon: const Icon(Icons.play_arrow_rounded, size: 28),
                 label: const Text('Iniciar'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: forest,
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
               ),
-            const SizedBox(width: 12),
-            IconButton.filledTonal(
+            const SizedBox(width: 16),
+            FilledButton.tonalIcon(
               onPressed: () => adjust(30),
               icon: const Icon(Icons.add_rounded),
-              tooltip: 'Sumar 30s',
-            ),
-            const SizedBox(width: 12),
-            IconButton.outlined(
-              onPressed: reset,
-              icon: const Icon(Icons.replay_rounded),
-              tooltip: 'Reiniciar',
+              label: const Text('30s'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              ),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: reset,
+          icon: const Icon(Icons.replay_rounded),
+          label: const Text('Reiniciar'),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          ),
         ),
       ],
     );
