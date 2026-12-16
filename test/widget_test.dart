@@ -158,7 +158,8 @@ void main() {
         isNull,
       );
       expect(find.textContaining('"resourceType": "Bundle"'), findsOneWidget);
-      await tester.tap(find.byType(Checkbox).last);
+      await tester.ensureVisible(find.text('Entiendo que al copiar, el portapapeles podría sincronizarse con otros dispositivos.'));
+      await tester.tap(find.text('Entiendo que al copiar, el portapapeles podría sincronizarse con otros dispositivos.'));
       await tester.pumpAndSettle();
       await tester.tap(exportButton);
       await tester.pumpAndSettle();

@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Desbloqueá tu almacén privado de Liberes Health.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Liberes Health accede a tus datos de Salud para importar peso, sueño, actividad y entrenamientos con tu consentimiento.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Liberes Health puede escribir datos en Salud si lo autorizás (por ahora solo lectura).</string>
 	<key>CFBundleLocalizations</key>
 	<array><string>es</string><string>es_AR</string></array>
 	<key>LSRequiresIPhoneOS</key>

@@ -67,7 +67,10 @@ Map<String, Object?> buildR4Bundle({
     },
     for (final record in records)
       if (toR4Observation(record) case final observation?)
-        {'resource': observation},
+        {
+          'fullUrl': 'urn:uuid:${record.id}',
+          'resource': observation,
+        },
   ];
   return {
     'resourceType': 'Bundle',

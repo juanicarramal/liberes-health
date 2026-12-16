@@ -98,6 +98,8 @@ void main() {
     final patient = entries.first['resource'] as Map;
     final observation = entries.last['resource'] as Map;
     expect(observation['subject']['reference'], entries.first['fullUrl']);
+    expect(observation['id'], weight.id);
+    expect(entries.last['fullUrl'], 'urn:uuid:${weight.id}');
     expect(patient['name'].first['text'], 'Alias sintético');
     expect(observation['valueQuantity']['system'], 'http://unitsofmeasure.org');
     expect(observation['status'], 'final');

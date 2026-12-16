@@ -8,11 +8,17 @@ enum Kind {
   document,
   biomarker,
   routine,
+  routineExercise,
   session,
+  sessionExercise,
   sleep,
   symptom,
   composition,
   medicationUse,
+  nutrition,
+  hydration,
+  habit,
+  substance,
 }
 
 enum Origin {

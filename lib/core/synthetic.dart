@@ -46,24 +46,121 @@ Ledger demoLedger({DateTime? today}) {
     'type': 'Consulta',
     'note': 'Entrada sintética para explorar el historial.',
   });
-  add(Kind.routine, 2, {
+  // Create a multi-exercise routine
+  final routine = ledger.create(Kind.routine, {
     'title': 'Fuerza · cuerpo completo',
-    'exercise': 'Remo con mancuerna',
     'equipment': 'Mancuernas',
+    'place': 'Casa',
     'approved': true,
-  });
-  add(Kind.session, 2, {
+    'approvedRestrictions': '',
+    'exerciseCount': 3,
+  }, date: DateTime(now.year, now.month, now.day - 2, 12));
+  ledger.save(routine);
+
+  // Add routine exercises
+  final routineExercises = [
+    {
+      'routineId': routine.id,
+      'exercise': 'Remo con mancuerna',
+      'equipment': 'Mancuernas',
+      'targetSets': 3.0,
+      'repRangeMin': 8.0,
+      'repRangeMax': 12.0,
+      'targetRpe': 8.0,
+      'restTime': 90.0,
+      'order': 0,
+    },
+    {
+      'exercise': 'Press con mancuernas',
+      'equipment': 'Mancuernas',
+      'targetSets': 3.0,
+      'repRangeMin': 8.0,
+      'repRangeMax': 12.0,
+      'targetRpe': 8.0,
+      'restTime': 90.0,
+      'order': 1,
+    },
+    {
+      'exercise': 'Sentadilla con mancuerna',
+      'equipment': 'Mancuernas',
+      'targetSets': 3.0,
+      'repRangeMin': 10.0,
+      'repRangeMax': 15.0,
+      'targetRpe': 7.0,
+      'restTime': 120.0,
+      'order': 2,
+    },
+  ];
+
+  for (final re in routineExercises) {
+    ledger.save(ledger.create(Kind.routineExercise, {
+      'routineId': routine.id,
+      ...re,
+    }, date: DateTime(now.year, now.month, now.day - 2, 12)));
+  }
+
+  // Session 1 (2 days ago)
+  final session1 = ledger.create(Kind.session, {
     'title': 'Fuerza · cuerpo completo',
-    'exercise': 'Remo con mancuerna',
-    'sets': 3,
-    'reps': 10,
-  });
-  add(Kind.session, 5, {
+    'routineId': routine.id,
+    'approvedRestrictions': '',
+    'exerciseCount': 3,
+  }, date: DateTime(now.year, now.month, now.day - 2, 12));
+  ledger.save(session1);
+
+  // Session 1 exercises with heterogeneous series
+  final session1Exercises = [
+    // Remo con mancuerna - 3 sets
+    {'exercise': 'Remo con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 1, 'load': 12.0, 'reps': 10, 'rpe': 8.0, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Remo con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 2, 'load': 12.0, 'reps': 9, 'rpe': 8.5, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Remo con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 3, 'load': 10.0, 'reps': 10, 'rpe': 8.0, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    // Press con mancuernas - 3 sets
+    {'exercise': 'Press con mancuernas', 'equipment': 'Mancuernas', 'setNumber': 1, 'load': 14.0, 'reps': 10, 'rpe': 8.0, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Press con mancuernas', 'equipment': 'Mancuernas', 'setNumber': 2, 'load': 14.0, 'reps': 9, 'rpe': 8.5, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Press con mancuernas', 'equipment': 'Mancuernas', 'setNumber': 3, 'load': 12.0, 'reps': 10, 'rpe': 8.0, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    // Sentadilla con mancuerna - 3 sets
+    {'exercise': 'Sentadilla con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 1, 'load': 16.0, 'reps': 12, 'rpe': 7.0, 'rest': 120, 'duration': 2.0, 'pain': 0},
+    {'exercise': 'Sentadilla con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 2, 'load': 16.0, 'reps': 11, 'rpe': 7.5, 'rest': 120, 'duration': 2.0, 'pain': 0},
+    {'exercise': 'Sentadilla con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 3, 'load': 14.0, 'reps': 12, 'rpe': 7.0, 'rest': 120, 'duration': 2.0, 'pain': 0},
+  ];
+
+  for (final se in session1Exercises) {
+    ledger.save(ledger.create(Kind.sessionExercise, {
+      'sessionId': session1.id,
+      ...se,
+    }, date: DateTime(now.year, now.month, now.day - 2, 12)));
+  }
+
+  // Session 2 (5 days ago)
+  final session2 = ledger.create(Kind.session, {
     'title': 'Fuerza · cuerpo completo',
-    'exercise': 'Remo con mancuerna',
-    'sets': 3,
-    'reps': 8,
-  });
+    'routineId': routine.id,
+    'approvedRestrictions': '',
+    'exerciseCount': 3,
+  }, date: DateTime(now.year, now.month, now.day - 5, 12));
+  ledger.save(session2);
+
+  final session2Exercises = [
+    // Remo con mancuerna - 3 sets
+    {'exercise': 'Remo con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 1, 'load': 10.0, 'reps': 8, 'rpe': 7.5, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Remo con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 2, 'load': 10.0, 'reps': 8, 'rpe': 8.0, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Remo con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 3, 'load': 10.0, 'reps': 7, 'rpe': 8.5, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    // Press con mancuernas - 3 sets
+    {'exercise': 'Press con mancuernas', 'equipment': 'Mancuernas', 'setNumber': 1, 'load': 12.0, 'reps': 8, 'rpe': 7.5, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Press con mancuernas', 'equipment': 'Mancuernas', 'setNumber': 2, 'load': 12.0, 'reps': 8, 'rpe': 8.0, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    {'exercise': 'Press con mancuernas', 'equipment': 'Mancuernas', 'setNumber': 3, 'load': 12.0, 'reps': 7, 'rpe': 8.5, 'rest': 90, 'duration': 1.5, 'pain': 0},
+    // Sentadilla con mancuerna - 3 sets
+    {'exercise': 'Sentadilla con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 1, 'load': 14.0, 'reps': 10, 'rpe': 6.5, 'rest': 120, 'duration': 2.0, 'pain': 0},
+    {'exercise': 'Sentadilla con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 2, 'load': 14.0, 'reps': 10, 'rpe': 7.0, 'rest': 120, 'duration': 2.0, 'pain': 0},
+    {'exercise': 'Sentadilla con mancuerna', 'equipment': 'Mancuernas', 'setNumber': 3, 'load': 12.0, 'reps': 10, 'rpe': 6.5, 'rest': 120, 'duration': 2.0, 'pain': 0},
+  ];
+
+  for (final se in session2Exercises) {
+    ledger.save(ledger.create(Kind.sessionExercise, {
+      'sessionId': session2.id,
+      ...se,
+    }, date: DateTime(now.year, now.month, now.day - 5, 12)));
+  }
   add(Kind.biomarker, 27, {
     'name': 'Glucosa',
     'value': 94,

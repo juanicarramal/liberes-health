@@ -1,10 +1,12 @@
 import Flutter
+import HealthKit
 import ImageIO
 import LocalAuthentication
 import PDFKit
 import Security
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 import Vision
 
 @main
@@ -57,11 +59,11 @@ import Vision
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    let channel = FlutterMethodChannel(
+    let vaultChannel = FlutterMethodChannel(
       name: "ar.liberes.health/vault",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
-    channel.setMethodCallHandler { [weak self] call, result in
+    vaultChannel.setMethodCallHandler { [weak self] call, result in
       guard let self else {
         result(FlutterError(code: "APP", message: nil, details: nil))
         return
@@ -78,6 +80,31 @@ import Vision
         self.viewDocument(bytes.data, page: arguments["page"] as? Int ?? 1, result: result)
       default: result(FlutterMethodNotImplemented)
       }
+    }
+
+    // Register HealthKit channel
+    let healthKitManager = HealthKitManager()
+    let healthKitChannel = FlutterMethodChannel(
+      name: "ar.liberes.health/healthkit",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    healthKitChannel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "isAvailable": healthKitManager.isAvailable(call, result)
+      case "requestAuthorization": healthKitManager.requestAuthorization(call, result)
+      case "getAuthorizationStatus": healthKitManager.getAuthorizationStatus(call, result)
+      case "querySamples": healthKitManager.querySamples(call, result)
+      case "queryWorkouts": healthKitManager.queryWorkouts(call, result)
+      case "enableBackgroundDelivery": healthKitManager.enableBackgroundDelivery(call, result)
+      case "disableBackgroundDelivery": healthKitManager.disableBackgroundDelivery(call, result)
+      case "getDeviceUuid": healthKitManager.getDeviceUuid(call, result)
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
+
+    // Register notification channel
+    if let registrar = engineBridge.applicationRegistrar as? FlutterPluginRegistrar {
+        NotificationManager.register(with: registrar)
     }
   }
 

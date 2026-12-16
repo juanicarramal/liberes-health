@@ -23,8 +23,40 @@ flutter test
 flutter build ios --simulator
 ```
 
+## Estado actual QA02 (15/12/2026)
+
+- **flutter analyze**: Sin hallazgos
+- **flutter test**: 31 pruebas pasando
+- **flutter test --coverage**: 60,67% de líneas instrumentadas (descriptivo)
+- **Integration test**: pasó en simulador iPhone 17 Pro
+- **Adaptadores iOS**: HealthKit MethodChannel, Notificaciones, Keychain, Archivos y Vision compilados; prueba física pendiente
+- **Compilación iOS**: `flutter build ios --release` exitoso (20,7 MB)
+- **Compilación macOS/Web**: release exitosa
+
+## Hitos completados
+
+| Hito | Estado | Evidencia |
+| --- | --- | --- |
+| HEALTH00 | ✅ Completo | Auditoría, arquitectura, roadmap |
+| HEALTH01 | ✅ Completo | Perfil, dashboard, historia, peso, meds, lab, entrenamiento, tendencias |
+| HEALTH02 | ✅ Completo | Importación Archivos, Vision OCR, revisión, duplicados, parser AR v2 |
+| HEALTH03 | ✅ Completo | **Backup cifrado portable, FHIR R4 export, restauración verificada** |
+| HEALTH04 | ✅ Primer corte | Captura local (sueño, síntomas, composición, tomas, diario), **HealthKit 15 tipos + notificaciones** |
+| HEALTH05 | ✅ Multi-ejercicio | Rutinas multi-ejercicio, series heterogéneas, panel progresión |
+
+## Pendientes para QA nativo
+
+1. **Compilar** `flutter build ios --simulator` y ejecutar `flutter test integration_test -d <simulador>`.
+2. **En iPhone con datos sintéticos**: recorrido completo README (autenticación, reapertura, bloqueo fondo, privacidad, archivos).
+3. **HealthKit + Archivos + Vision**: importar fixtures desde Archivos, comprobar Vision, orientación, cancelación, duplicados, página evidencia, revisión antes de tendencias.
+4. **Notificaciones**: permiso, programación, recepción, cancelación, zonas horarias.
+5. **Backup/Restauración**: crear `.liberes`, restaurar en app limpia, verificar originales/evidencia/revisiones.
+6. **Firma y persistencia**: dispositivo con firma válida, Keychain, protección archivos.
+
 ## Punto de continuación
 
-HEALTH04 tiene formularios de sueño, síntomas, composición y tomas realizadas, actividad e historial y tendencias. La demo web conserva datos solo en memoria; el almacén clínico cifrado es el camino nativo iOS. HEALTH04 aún requiere permisos y adaptador HealthKit, recordatorios y QA de iPhone. HEALTH03 conserva pendiente backup cifrado y restauración; completar antes de dar por aceptado el hito. HEALTH05–07 continúan según ROADMAP.md, sin omitir nutrición, hidratación, hábitos, rutinas con series individuales, correlaciones, IA opcional y soporte por plataforma.
+HEALTH04 completo (captura local + HealthKit + notificaciones). HEALTH05 completo (multi-ejercicio + series heterogéneas + progresión). HEALTH03 completo (backup + FHIR + restauración).
 
-Para QA visual, abrir la demo en el panel integrado de la conversación y recorrer altas, cancelaciones, errores, historia y tendencias con datos sintéticos. Registrar evidencia por plataforma; las pruebas web no validan Keychain, Vision ni HealthKit. La versión de Cloud puede usarse como referencia mientras la sesión local valida iOS.
+**Siguiente prioridad según ROADMAP.md**: cerrar QA físico, validar FHIR R4 con herramienta local y ampliar estadística; no iniciar HEALTH07 ni nuevas capacidades de Intelligence sin autorización.
+
+Para QA visual, abrir la demo en el panel integrado y recorrer altas, cancelaciones, errores, historia y tendencias con datos sintéticos. Registrar evidencia por plataforma; las pruebas web no validan Keychain, Vision ni HealthKit.

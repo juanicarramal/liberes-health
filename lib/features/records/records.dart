@@ -13,11 +13,17 @@ String kindName(Kind kind) => switch (kind) {
   Kind.document => 'Documento',
   Kind.biomarker => 'Biomarcador',
   Kind.routine => 'Rutina',
+  Kind.routineExercise => 'Ejercicio de rutina',
   Kind.session => 'Entrenamiento',
+  Kind.sessionExercise => 'Serie de entrenamiento',
   Kind.sleep => 'Sueño',
   Kind.symptom => 'Síntoma',
   Kind.composition => 'Composición corporal',
   Kind.medicationUse => 'Toma',
+  Kind.nutrition => 'Alimentación',
+  Kind.hydration => 'Hidratación',
+  Kind.habit => 'Hábito',
+  Kind.substance => 'Sustancia',
 };
 
 IconData kindIcon(Kind kind) => switch (kind) {
@@ -28,10 +34,15 @@ IconData kindIcon(Kind kind) => switch (kind) {
   Kind.document => Icons.description_outlined,
   Kind.biomarker => Icons.science_outlined,
   Kind.routine || Kind.session => Icons.fitness_center_rounded,
+  Kind.routineExercise || Kind.sessionExercise => Icons.fitness_center_rounded,
   Kind.sleep => Icons.bedtime_outlined,
   Kind.symptom => Icons.sick_outlined,
   Kind.composition => Icons.monitor_weight_outlined,
   Kind.medicationUse => Icons.medication_outlined,
+  Kind.nutrition => Icons.restaurant_outlined,
+  Kind.hydration => Icons.water_drop_outlined,
+  Kind.habit => Icons.checklist_rounded,
+  Kind.substance => Icons.local_cafe_outlined,
 };
 
 String recordTitle(Record r) => switch (r.kind) {
@@ -40,6 +51,10 @@ String recordTitle(Record r) => switch (r.kind) {
   Kind.profile => r.text('name'),
   Kind.sleep => 'Sueño · ${decimal(r.number('duration') ?? 0)} h',
   Kind.symptom || Kind.composition || Kind.medicationUse => r.text('name'),
+  Kind.nutrition || Kind.habit || Kind.substance => r.text('name'),
+  Kind.hydration => '${decimal(r.number('value') ?? 0, digits: 0)} mL · ${r.text('name')}',
+  Kind.routineExercise => r.text('exercise'),
+  Kind.sessionExercise => '${r.text('exercise')} · Serie ${r.number('setNumber')?.round() ?? 1}',
   _ => r.text('title'),
 };
 
@@ -56,6 +71,14 @@ String recordDetail(Record r) => switch (r.kind) {
     'Intensidad informada ${r.number('severity')?.round() ?? 0}/10 · ${r.text('bodyArea')}',
   Kind.composition => '${decimal(r.number('value') ?? 0)} ${r.text('unit')}',
   Kind.medicationUse => '${r.text('detail')} ${r.text('route')}'.trim(),
+  Kind.nutrition => '${decimal(r.number('amount') ?? 0)} ${r.text('unit')} · ${r.text('meal')}',
+  Kind.hydration => r.text('note'),
+  Kind.habit => r.text('status'),
+  Kind.substance => '${decimal(r.number('amount') ?? 0)} ${r.text('unit')} · ${r.text('context')}',
+  Kind.routineExercise =>
+    '${r.number('targetSets')?.round() ?? 0} series · ${r.number('repRangeMin')?.round() ?? 0}–${r.number('repRangeMax')?.round() ?? 0} reps · RPE ${decimal(r.number('targetRpe') ?? 0)} · ${decimal(r.number('restTime') ?? 0)}s descanso',
+  Kind.sessionExercise =>
+    '${r.number('load') != null ? '${decimal(r.number('load')!)} kg' : 'Sin carga'} × ${r.number('reps')?.round() ?? 0} reps · RPE ${r.number('rpe') != null ? decimal(r.number('rpe')!) : '—'} · ${r.number('rest') != null ? '${decimal(r.number('rest')!)}s' : '—'}',
   _ => '',
 };
 
@@ -94,8 +117,19 @@ Future<void> showRecord(BuildContext context, Record record) {
       Kind.symptom,
       Kind.composition,
       Kind.medicationUse,
+      Kind.nutrition,
+      Kind.hydration,
+      Kind.habit,
+      Kind.substance,
     ].contains(record.kind))
       ('Observaciones', record.text('note')),
+    if (record.kind == Kind.nutrition) ...[
+      ('Energía declarada', _quantity(record, 'energy', 'kcal')),
+      ('Proteínas declaradas', _quantity(record, 'protein', 'g')),
+      ('Carbohidratos declarados', _quantity(record, 'carbohydrates', 'g')),
+      ('Grasas declaradas', _quantity(record, 'fat', 'g')),
+      ('Fuente', record.text('source')),
+    ],
     if (record.kind == Kind.symptom)
       ('Zona o contexto', record.text('bodyArea')),
     if (record.kind == Kind.sleep)

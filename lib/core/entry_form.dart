@@ -11,11 +11,12 @@ class InputSpec {
     this.required = true,
     this.multiline = false,
     this.numeric = false,
+    this.readOnly = false,
     this.options = const [],
     this.validate,
   });
   final String key, label, initial;
-  final bool required, multiline, numeric;
+  final bool required, multiline, numeric, readOnly;
   final List<String> options;
   final String? Function(String)? validate;
 }
@@ -180,6 +181,7 @@ class _EntryFormState extends State<_EntryForm> {
                         )
                       : TextFormField(
                           controller: _values[field.key],
+                          readOnly: field.readOnly,
                           maxLines: field.multiline ? 3 : 1,
                           keyboardType: field.numeric
                               ? const TextInputType.numberWithOptions(

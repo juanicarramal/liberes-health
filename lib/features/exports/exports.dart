@@ -7,6 +7,7 @@ import '../../core/design.dart';
 import '../../core/ledger.dart';
 import '../../core/models.dart';
 import '../laboratory/fhir_r4.dart';
+import 'backup_panel.dart';
 
 class ExportPage extends StatefulWidget {
   const ExportPage(this.ledger, {super.key});
@@ -108,6 +109,8 @@ class _ExportPageState extends State<ExportPage> {
           'El Bundle conserva la procedencia de los registros y marca el perfil como personal. Revisá el contenido antes de compartirlo.',
           style: TextStyle(color: muted, height: 1.5),
         ),
+        const SizedBox(height: 22),
+        BackupPanel(widget.ledger),
       ],
     );
   }
