@@ -6,6 +6,7 @@ import '../../core/design.dart';
 import '../../core/ledger.dart';
 import '../../core/models.dart';
 import '../records/records.dart';
+import 'insights.dart';
 
 List<Record> trendRecords(
   Ledger ledger,
@@ -190,7 +191,134 @@ class _TrendsPageState extends State<TrendsPage> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        _InsightsPanel(ledger: widget.ledger),
       ],
+    );
+  }
+}
+
+class _InsightsPanel extends StatelessWidget {
+  const _InsightsPanel({required this.ledger});
+  final Ledger ledger;
+
+  @override
+  Widget build(BuildContext context) {
+    final trainingWellness = calculateTrainingWellnessInsights(ledger);
+    final nutritionTraining = calculateNutritionTrainingInsights(ledger);
+    final insights = [...trainingWellness, ...nutritionTraining];
+
+    if (insights.isEmpty) {
+      return Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SectionHeading(
+              'Insights cruzados',
+              subtitle: 'Correlaciones entre dominios',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'No hay suficientes datos para calcular insights cruzados. '
+              'Registrá sueño, entrenamiento y nutrición durante al menos '
+              '7 días para ver correlaciones descriptivas.',
+              style: TextStyle(color: muted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeading(
+            'Insights cruzados',
+            subtitle: 'Correlaciones descriptivas entre dominios',
+          ),
+          const SizedBox(height: 16),
+          for (final insight in insights) ...[
+            _InsightCard(insight: insight),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InsightCard extends StatelessWidget {
+  const _InsightCard({required this.insight});
+  final CrossDomainInsight insight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: canvas,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  insight.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  insight.evidenceLevel.label,
+                  style: const TextStyle(fontSize: 10),
+                ),
+                backgroundColor: insight.evidenceLevel == EvidenceLevel.strong
+                    ? mint
+                    : insight.evidenceLevel == EvidenceLevel.moderate
+                    ? lilac
+                    : peach,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(insight.description, style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 10),
+          Text(
+            'Método: ${insight.method} · n = ${insight.sampleSize}',
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
+          if (insight.correlation != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'r = ${insight.correlation!.r.toStringAsFixed(3)} · '
+              '${insight.correlation!.interpretation} · '
+              '${insight.correlation!.significance}',
+              style: const TextStyle(fontSize: 11, color: muted),
+            ),
+          ],
+          const SizedBox(height: 10),
+          const Text(
+            'Limitaciones:',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+          for (final limitation in insight.limitations)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '• $limitation',
+                style: const TextStyle(fontSize: 11, color: muted),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
