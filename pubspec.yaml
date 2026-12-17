@@ -1,7 +1,7 @@
 name: liberes_health
 description: Organizador personal de salud sin servidor obligatorio.
 publish_to: none
-version: 0.1.0+1
+version: 0.1.0+2
 environment:
   sdk: ^3.14.0
 
@@ -32,6 +32,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/synthetic/laboratorio.png
+    - assets/nutrition/usda_catalog.json
+    - assets/exercises/
   fonts:
     - family: Manrope
       fonts:

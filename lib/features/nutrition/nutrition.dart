@@ -13,6 +13,7 @@ import '../../core/ledger.dart';
 import '../../core/models.dart';
 import '../records/records.dart';
 import 'food_database.dart';
+import 'usda_catalog.dart';
 
 class NutritionPage extends StatefulWidget {
   const NutritionPage(this.ledger, {super.key});
@@ -189,13 +190,22 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   Future<void> _addFood(BuildContext context) async {
+    // Carga el catálogo USDA real desde assets (offline).
+    final usdaCatalog = await loadUsdaCatalog();
+    final selectable = buildSelectableFoods(usdaCatalog);
+
+    if (!context.mounted) return;
     final result = await showDialog<FoodSelection>(
       context: context,
-      builder: (context) => _FoodPickerDialog(search: _search, ledger: widget.ledger),
+      builder: (dialogContext) => _FoodPickerDialog(
+        search: _search,
+        ledger: widget.ledger,
+        selectableFoods: selectable,
+      ),
     );
-    if (result == null || !mounted) return;
+    if (result == null || !context.mounted) return;
 
-    // Guarda el alimento con sus macros.
+    // Guarda el alimento con sus macros y procedencia.
     widget.ledger.save(
       widget.ledger.create(Kind.nutrition, {
         'name': result.food.name,
@@ -207,8 +217,13 @@ class _NutritionPageState extends State<NutritionPage> {
         'protein': result.protein,
         'carbohydrates': result.carbohydrates,
         'fat': result.fat,
-        'source': 'base local sintética',
-        'note': result.food.uncertainty,
+        'source': result.isUsda
+            ? result.sourceNote
+            : 'base local sintética (demo)',
+        'note': result.isUsda
+            ? 'Datos USDA reales, verificados'
+            : 'Estimación sintética; solo para demo',
+        'isUsda': result.isUsda,
       }, date: DateTime.now()),
     );
   }
@@ -317,6 +332,8 @@ class FoodSelection {
     required this.protein,
     required this.carbohydrates,
     required this.fat,
+    this.isUsda = false,
+    this.sourceNote = '',
   });
 
   final FoodItem food;
@@ -326,13 +343,74 @@ class FoodSelection {
   final double protein;
   final double carbohydrates;
   final double fat;
+  final bool isUsda;
+  final String sourceNote;
+}
+
+/// Representa un alimento seleccionable (sintético o USDA real).
+class SelectableFood {
+  const SelectableFood({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.category,
+    required this.portions,
+    required this.isUsda,
+    this.usdaFood,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String category;
+  final List<Portion> portions;
+  final bool isUsda;
+  final UsdaFood? usdaFood;
+}
+
+/// Construye la lista unificada de alimentos seleccionables.
+List<SelectableFood> buildSelectableFoods(List<UsdaFood> usdaCatalog) {
+  final result = <SelectableFood>[];
+  // Alimentos USDA reales (prioritarios, datos verificados)
+  for (final f in usdaCatalog) {
+    result.add(SelectableFood(
+      id: f.id,
+      name: f.name,
+      description: '${f.description} · ${f.provenance.source}',
+      category: 'USDA real',
+      portions: [
+        const Portion('100 g', 100, 1),
+        const Portion('Porción (150 g)', 150, 1.5),
+        const Portion('Porción (80 g)', 80, 0.8),
+      ],
+      isUsda: true,
+      usdaFood: f,
+    ));
+  }
+  // Alimentos sintéticos (solo demo)
+  for (final f in foodDatabase) {
+    result.add(SelectableFood(
+      id: f.id,
+      name: '${f.name} (sintético)',
+      description: f.description,
+      category: 'Sintético (demo)',
+      portions: f.portions,
+      isUsda: false,
+    ));
+  }
+  return result;
 }
 
 class _FoodPickerDialog extends StatefulWidget {
-  const _FoodPickerDialog({required this.search, required this.ledger});
+  const _FoodPickerDialog({
+    required this.search,
+    required this.ledger,
+    required this.selectableFoods,
+  });
 
   final TextEditingController search;
   final Ledger ledger;
+  final List<SelectableFood> selectableFoods;
 
   @override
   State<_FoodPickerDialog> createState() => _FoodPickerDialogState();
@@ -341,19 +419,25 @@ class _FoodPickerDialog extends StatefulWidget {
 class _FoodPickerDialogState extends State<_FoodPickerDialog> {
   String _query = '';
   String? _category;
-  FoodItem? _selected;
-  String _selectedPortion = 'Porción';
+  SelectableFood? _selected;
+  String _selectedPortion = '100 g';
   String _meal = 'Comida';
 
   @override
   Widget build(BuildContext context) {
-    List<FoodItem> results;
+    List<SelectableFood> results;
     if (_query.isNotEmpty) {
-      results = searchFoods(_query);
+      final q = _query.toLowerCase().trim();
+      results = widget.selectableFoods
+          .where((f) =>
+              f.name.toLowerCase().contains(q) ||
+              f.category.toLowerCase().contains(q))
+          .toList();
     } else if (_category != null) {
-      results = foodDatabase.where((f) => f.category == _category).toList();
+      results =
+          widget.selectableFoods.where((f) => f.category == _category).toList();
     } else {
-      results = foodDatabase;
+      results = widget.selectableFoods;
     }
 
     return AlertDialog(
@@ -383,6 +467,17 @@ class _FoodPickerDialogState extends State<_FoodPickerDialog> {
                   selected: _category == null,
                   onSelected: (_) => setState(() => _category = null),
                 ),
+                ChoiceChip(
+                  label: const Text('USDA real'),
+                  selected: _category == 'USDA real',
+                  onSelected: (_) => setState(() => _category = 'USDA real'),
+                ),
+                ChoiceChip(
+                  label: const Text('Sintético (demo)'),
+                  selected: _category == 'Sintético (demo)',
+                  onSelected: (_) =>
+                      setState(() => _category = 'Sintético (demo)'),
+                ),
                 for (final cat in foodCategories())
                   ChoiceChip(
                     label: Text(cat),
@@ -400,10 +495,20 @@ class _FoodPickerDialogState extends State<_FoodPickerDialog> {
                   itemBuilder: (context, index) {
                     final food = results[index];
                     return ListTile(
+                      leading: Icon(
+                        food.isUsda
+                            ? Icons.verified_outlined
+                            : Icons.science_outlined,
+                        color: food.isUsda ? forest : muted,
+                        size: 20,
+                      ),
                       title: Text(food.name),
                       subtitle: Text(food.description),
                       selected: _selected?.id == food.id,
-                      onTap: () => setState(() => _selected = food),
+                      onTap: () => setState(() {
+                        _selected = food;
+                        _selectedPortion = food.portions.first.label;
+                      }),
                     );
                   },
                 ),
@@ -420,7 +525,7 @@ class _FoodPickerDialogState extends State<_FoodPickerDialog> {
                           child: Text('${p.label} (${p.grams.round()}g)'),
                         ))
                     .toList(),
-                onChanged: (v) => setState(() => _selectedPortion = v ?? 'Porción'),
+                onChanged: (v) => setState(() => _selectedPortion = v ?? '100 g'),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -447,22 +552,61 @@ class _FoodPickerDialogState extends State<_FoodPickerDialog> {
           onPressed: _selected == null
               ? null
               : () {
-                  final portion = _selected!.portions.firstWhere(
+                  final sel = _selected!;
+                  final portion = sel.portions.firstWhere(
                     (p) => p.label == _selectedPortion,
-                    orElse: () => _selected!.portions.first,
+                    orElse: () => sel.portions.first,
                   );
-                  Navigator.pop(
-                    context,
-                    FoodSelection(
-                      food: _selected!,
-                      grams: portion.grams,
-                      meal: _meal,
-                      energy: _selected!.energy * portion.factor,
-                      protein: _selected!.protein * portion.factor,
-                      carbohydrates: _selected!.carbohydrates * portion.factor,
-                      fat: _selected!.fat * portion.factor,
-                    ),
-                  );
+                  if (sel.isUsda && sel.usdaFood != null) {
+                    // Cálculo determinístico sobre datos USDA reales.
+                    final scaled = sel.usdaFood!.scaleTo(portion.grams);
+                    Navigator.pop(
+                      context,
+                      FoodSelection(
+                        food: FoodItem(
+                          id: sel.id,
+                          name: sel.name,
+                          category: sel.category,
+                          portions: sel.portions,
+                          energy: scaled.energy,
+                          protein: scaled.protein,
+                          carbohydrates: scaled.carbs,
+                          fat: scaled.fat,
+                        ),
+                        grams: portion.grams,
+                        meal: _meal,
+                        energy: scaled.energy,
+                        protein: scaled.protein,
+                        carbohydrates: scaled.carbs,
+                        fat: scaled.fat,
+                        isUsda: true,
+                        sourceNote:
+                            '${sel.usdaFood!.provenance.source} · fdcId ${sel.usdaFood!.fdcId}',
+                      ),
+                    );
+                  } else {
+                    Navigator.pop(
+                      context,
+                      FoodSelection(
+                        food: FoodItem(
+                          id: sel.id,
+                          name: sel.name,
+                          category: sel.category,
+                          portions: sel.portions,
+                          energy: 0,
+                          protein: 0,
+                          carbohydrates: 0,
+                          fat: 0,
+                        ),
+                        grams: portion.grams,
+                        meal: _meal,
+                        energy: 0,
+                        protein: 0,
+                        carbohydrates: 0,
+                        fat: 0,
+                      ),
+                    );
+                  }
                 },
           child: const Text('Agregar'),
         ),

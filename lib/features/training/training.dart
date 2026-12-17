@@ -5,11 +5,13 @@ import '../../core/entry_form.dart';
 import '../../core/ledger.dart';
 import '../../core/models.dart'
     show Kind, Record, shortDate, parseDecimal;
+import '../../core/progression_engine.dart';
 import '../../core/routine_engine.dart';
 import '../records/records.dart';
 import 'exercise_catalog.dart';
 import 'onboarding.dart';
 import 'session_timer.dart';
+import 'weekly_plan_page.dart';
 
 /// Página principal de entrenamiento (HI04-MVP).
 ///
@@ -24,7 +26,7 @@ class TrainingPage extends StatefulWidget {
 }
 
 class _TrainingPageState extends State<TrainingPage> {
-  int _tab = 0; // 0: Rutinas, 1: Catálogo, 2: Historial
+  int _tab = 0; // 0: Rutinas, 1: Catálogo, 2: Plan semanal, 3: Historial
   final _engine = const RoutineEngine();
   final _search = TextEditingController();
   String _searchQuery = '';
@@ -41,6 +43,10 @@ class _TrainingPageState extends State<TrainingPage> {
   Widget build(BuildContext context) {
     final routines = widget.ledger.records(Kind.routine);
     final sessions = widget.ledger.records(Kind.session);
+    // Sesiones interrumpidas (no completadas) para recuperación.
+    final interrupted = sessions
+        .where((s) => !s.flag('completed') && s.text('routineId').isNotEmpty)
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,17 +62,30 @@ class _TrainingPageState extends State<TrainingPage> {
             label: const Text('Nueva rutina'),
           ),
         ),
+        if (interrupted.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _InterruptedSessionsBanner(
+            sessions: interrupted,
+            onResume: (session) {
+              final routine = widget.ledger.records(Kind.routine)
+                  .where((r) => r.id == session.text('routineId'))
+                  .firstOrNull;
+              if (routine != null) _resumeSession(routine, session);
+            },
+          ),
+        ],
         const SizedBox(height: 20),
         // Tabs
         Row(
           children: [
-            for (var i = 0; i < 3; i++) ...[
+            for (var i = 0; i < 4; i++) ...[
               if (i > 0) const SizedBox(width: 8),
               _TabButton(
-                label: ['Mis rutinas', 'Catálogo', 'Historial'][i],
+                label: ['Mis rutinas', 'Catálogo', 'Plan semanal', 'Historial'][i],
                 icon: [
                   Icons.fitness_center_rounded,
                   Icons.menu_book_rounded,
+                  Icons.calendar_month_rounded,
                   Icons.history_rounded,
                 ][i],
                 selected: _tab == i,
@@ -109,6 +128,8 @@ class _TrainingPageState extends State<TrainingPage> {
             }),
             onExerciseTap: _showExerciseDetail,
           ),
+        ] else if (_tab == 2) ...[
+          WeeklyPlanPage(widget.ledger),
         ] else ...[
           _HistoryTab(ledger: widget.ledger, sessions: sessions),
         ],
@@ -432,6 +453,31 @@ class _TrainingPageState extends State<TrainingPage> {
     widget.ledger.save(updated);
   }
 
+  /// Obtiene la sugerencia de progresión para un ejercicio (motor real).
+  ProgressionSuggestion? _progressionFor(String exerciseId) {
+    final engine = const ProgressionEngine();
+    final exercise = exerciseCatalog.where((e) => e.id == exerciseId).firstOrNull;
+    if (exercise == null) return null;
+    return engine.suggestProgression(
+      ledger: widget.ledger,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+    );
+  }
+
+  /// Retoma una sesión interrumpida conservando el progreso guardado.
+  Future<void> _resumeSession(Record routine, Record session) async {
+    final exercises = widget.ledger.records(Kind.routineExercise)
+        .where((e) => e.text('routineId') == routine.id)
+        .toList()
+      ..sort(
+        (a, b) =>
+            (a.number('order') ?? 0).compareTo(b.number('order') ?? 0),
+      );
+    if (exercises.isEmpty || !mounted) return;
+    await _showSessionRunner(session, routine, exercises);
+  }
+
   Future<void> _startSession(Record routine) async {
     final exercises = widget.ledger.records(Kind.routineExercise)
         .where((e) => e.text('routineId') == routine.id)
@@ -506,11 +552,40 @@ class _TrainingPageState extends State<TrainingPage> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    // Sugerencia de progresión del motor (analiza historial real).
+                    _ProgressionSuggestionCard(
+                      suggestion: _progressionFor(exerciseId),
+                    ),
                     if (exerciseDetails != null) ...[
                       const SizedBox(height: 8),
                       Text(
                         exerciseDetails.muscleLabels,
                         style: const TextStyle(color: muted),
+                      ),
+                      const SizedBox(height: 12),
+                      // Ilustración SVG propia (offline)
+                      Container(
+                        height: 130,
+                        decoration: BoxDecoration(
+                          color: canvas,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: border),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset(
+                            exerciseDetails.illustrationAsset,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Center(
+                              child: Icon(
+                                Icons.fitness_center_rounded,
+                                size: 40,
+                                color: muted,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       ExpansionTile(
@@ -597,7 +672,8 @@ class _TrainingPageState extends State<TrainingPage> {
             actions: [
               TextButton(
                 onPressed: () {
-                  // Guarda el progreso parcial antes de salir.
+                  // Guarda el progreso parcial antes de salir, incluyendo
+                  // timestamps del timer para reconstruir el estado al reabrir.
                   widget.ledger.save(
                     widget.ledger.create(
                       Kind.session,
@@ -605,6 +681,8 @@ class _TrainingPageState extends State<TrainingPage> {
                         ...session.fields,
                         'currentExerciseIndex': currentIndex,
                         'startedAt': session.text('startedAt'),
+                        'interruptedAt': DateTime.now().toIso8601String(),
+                        'completed': false,
                       },
                     ),
                   );
@@ -694,6 +772,30 @@ class _TrainingPageState extends State<TrainingPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Ilustración SVG propia (offline, autoría verificable)
+                Container(
+                  height: 150,
+                  decoration: BoxDecoration(
+                    color: canvas,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      exercise.illustrationAsset,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Icon(
+                          Icons.fitness_center_rounded,
+                          size: 48,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Text(
                   exercise.muscleLabels,
                   style: const TextStyle(color: muted),
@@ -725,6 +827,11 @@ class _TrainingPageState extends State<TrainingPage> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text('• $tip'),
                   ),
+                const SizedBox(height: 12),
+                Text(
+                  'Ilustración: ${exercise.provenance}',
+                  style: const TextStyle(fontSize: 10, color: muted),
+                ),
               ],
             ),
           ),
@@ -738,6 +845,115 @@ class _TrainingPageState extends State<TrainingPage> {
       ),
     );
   }
+}
+
+/// Tarjeta de sugerencia de progresión (motor determinístico real).
+class _ProgressionSuggestionCard extends StatelessWidget {
+  const _ProgressionSuggestionCard({required this.suggestion});
+
+  final ProgressionSuggestion? suggestion;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = suggestion;
+    if (s == null) return const SizedBox.shrink();
+
+    final color = switch (s.confidence) {
+      ProgressionConfidence.high => forest,
+      ProgressionConfidence.moderate => accent,
+      ProgressionConfidence.low => muted,
+      ProgressionConfidence.none => rust,
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.trending_up_rounded, size: 16, color: color),
+              const SizedBox(width: 6),
+              Text(
+                'Progresión · ${s.confidence.label}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(s.reasoning, style: const TextStyle(fontSize: 12)),
+          if (s.warnings.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            for (final w in s.warnings)
+              Text(
+                '⚠ $w',
+                style: const TextStyle(fontSize: 11, color: rust),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Banner para retomar sesiones interrumpidas (persistencia tras cierre).
+class _InterruptedSessionsBanner extends StatelessWidget {
+  const _InterruptedSessionsBanner({
+    required this.sessions,
+    required this.onResume,
+  });
+
+  final List<Record> sessions;
+  final void Function(Record) onResume;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.play_circle_outline_rounded, color: forest, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              'Sesiones sin completar (${sessions.length})',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Podés retomar donde quedaste. Las series registradas se conservan.',
+          style: TextStyle(color: muted, fontSize: 12),
+        ),
+        const SizedBox(height: 10),
+        for (final session in sessions)
+          EntryRow(
+            icon: Icons.history_rounded,
+            title: session.text('title'),
+            detail:
+                '${shortDate(session.date)} · interrumpida · '
+                'ejercicio ${(session.number('currentExerciseIndex') ?? 0).round() + 1}',
+            trailing: FilledButton.tonal(
+              onPressed: () => onResume(session),
+              child: const Text('Retomar'),
+            ),
+            onTap: () => onResume(session),
+          ),
+      ],
+    ),
+  );
 }
 
 class _TabButton extends StatelessWidget {

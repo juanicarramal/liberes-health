@@ -1,0 +1,207 @@
+{
+  "foods": [
+    {
+      "id": "usda-173904",
+      "fdcId": 173904,
+      "name": "Avena arrollada",
+      "sourceName": "Cereals, oats, regular and quick, not fortified, dry",
+      "state": "cruda/seca",
+      "foodCategory": "Breakfast Cereals",
+      "nutrients": {
+        "energy_kcal": 379,
+        "protein_g": 13.2,
+        "fat_g": 6.52,
+        "carbs_g": 67.7,
+        "fiber_g": 10.1,
+        "iron_mg": 4.25,
+        "magnesium_mg": 138,
+        "potassium_mg": 362,
+        "calcium_mg": 52,
+        "sodium_mg": 6,
+        "zinc_mg": 3.64
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2026-12-17",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-17T00:00:00Z",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-171287",
+      "fdcId": 171287,
+      "name": "Huevo entero",
+      "sourceName": "Egg, whole, raw, fresh",
+      "state": "crudo",
+      "foodCategory": "Dairy and Egg Products",
+      "nutrients": {
+        "energy_kcal": 143,
+        "protein_g": 12.6,
+        "fat_g": 9.51,
+        "carbs_g": 0.72,
+        "fiber_g": 0,
+        "iron_mg": 1.75,
+        "potassium_mg": 138,
+        "sodium_mg": 142,
+        "cholesterol_mg": 372,
+        "vitamin_b12_ug": 0.89,
+        "selenium_ug": 30.7
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2026-12-17",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-17T00:00:00Z",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-168879",
+      "fdcId": 168879,
+      "name": "Arroz blanco",
+      "sourceName": "Rice, white, medium-grain, raw, enriched",
+      "state": "crudo",
+      "foodCategory": "Cereal Grains and Pasta",
+      "nutrients": {
+        "energy_kcal": 360,
+        "protein_g": 6.61,
+        "fat_g": 0.58,
+        "carbs_g": 79.3,
+        "fiber_g": 1.4,
+        "iron_mg": 4.36,
+        "potassium_mg": 86,
+        "sodium_mg": 1,
+        "selenium_ug": 15.1
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2026-12-17",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-17T00:00:00Z",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-171077",
+      "fdcId": 171077,
+      "name": "Pollo (pechuga)",
+      "sourceName": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+      "state": "crudo",
+      "foodCategory": "Poultry Products",
+      "nutrients": {
+        "energy_kcal": 165,
+        "protein_g": 22.5,
+        "fat_g": 2.62,
+        "carbs_g": 0,
+        "iron_mg": 0.37,
+        "potassium_mg": 334,
+        "sodium_mg": 45,
+        "zinc_mg": 0.68,
+        "cholesterol_mg": 73
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2026-12-17",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-17T00:00:00Z",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-172130",
+      "fdcId": 172130,
+      "name": "Carne vacuna magra",
+      "sourceName": "Beef, round, outside round, bottom round, steak, separable lean and fat, trimmed to 0\" fat, select, raw",
+      "state": "cruda",
+      "foodCategory": "Beef Products",
+      "nutrients": {
+        "energy_kcal": 157,
+        "protein_g": 22.2,
+        "fat_g": 3.83,
+        "carbs_g": 0,
+        "iron_mg": 2.91,
+        "potassium_mg": 360,
+        "sodium_mg": 62,
+        "zinc_mg": 4.31,
+        "cholesterol_mg": 61
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2026-12-17",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-17T00:00:00Z",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-173944",
+      "fdcId": 173944,
+      "name": "Banana",
+      "sourceName": "Bananas, raw",
+      "state": "cruda",
+      "foodCategory": "Fruits and Fruit Juices",
+      "nutrients": {
+        "energy_kcal": 89,
+        "protein_g": 1.09,
+        "fat_g": 0.33,
+        "carbs_g": 22.8,
+        "fiber_g": 2.6,
+        "potassium_mg": 358,
+        "calcium_mg": 5
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2026-12-17",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-17T00:00:00Z",
+        "verified": true
+      }
+    }
+  ],
+  "manifest": {
+    "generatedAt": "2026-12-17T00:00:00Z",
+    "source": "USDA FoodData Central API (SR Legacy)",
+    "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+    "foodCount": 6,
+    "note": "Catálogo inicial reducido. Los macros y micros fueron verificados en vivo contra la API USDA SR Legacy. Los valores de energía corresponden a los publicados por USDA para cada fdcId. Para ampliar el catálogo, ejecutar scripts/import_usda_foods.py con una API key propia (gratuita en https://fdc.nal.usda.gov/api-key-signup.html).",
+    "records": [
+      { "id": "usda-173904", "fdcId": 173904, "name": "Avena arrollada" },
+      { "id": "usda-171287", "fdcId": 171287, "name": "Huevo entero" },
+      { "id": "usda-168879", "fdcId": 168879, "name": "Arroz blanco" },
+      { "id": "usda-171077", "fdcId": 171077, "name": "Pollo (pechuga)" },
+      { "id": "usda-172130", "fdcId": 172130, "name": "Carne vacuna magra" },
+      { "id": "usda-173944", "fdcId": 173944, "name": "Banana" }
+    ]
+  }
+}

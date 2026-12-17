@@ -95,14 +95,15 @@ class ProgressionEngine {
       );
     }
 
-    // Analiza las últimas 3–5 sesiones.
+    // Analiza las últimas 3–5 sesiones en orden CRONOLÓGICO (más antigua
+    // primero) para que la tendencia de regresión refleje el progreso real.
     final recentSessions = sessions.values.toList()
       ..sort((a, b) {
         final aDate = a.first.date;
         final bDate = b.first.date;
-        return bDate.compareTo(aDate);
+        return aDate.compareTo(bDate);
       });
-    final analyzedSessions = recentSessions.take(5).toList();
+    final analyzedSessions = recentSessions.reversed.take(5).toList();
 
     // Calcula métricas por sesión.
     final sessionMetrics = analyzedSessions.map((sets) {
@@ -151,10 +152,13 @@ class ProgressionEngine {
       );
     }
 
+    // Invertimos para obtener orden cronológico (más antigua primero).
+    final chronologicalMetrics = sessionMetrics.reversed.toList();
+
     // Analiza tendencia de carga y reps.
-    final loadTrend = _calculateTrend(sessionMetrics.map((m) => m.avgLoad).whereType<double>().toList());
-    final repsTrend = _calculateTrend(sessionMetrics.map((m) => m.avgReps).whereType<double>().toList());
-    final rpeTrend = _calculateTrend(sessionMetrics.map((m) => m.avgRpe).whereType<double>().toList());
+    final loadTrend = _calculateTrend(chronologicalMetrics.map((m) => m.avgLoad).whereType<double>().toList());
+    final repsTrend = _calculateTrend(chronologicalMetrics.map((m) => m.avgReps).whereType<double>().toList());
+    final rpeTrend = _calculateTrend(chronologicalMetrics.map((m) => m.avgRpe).whereType<double>().toList());
 
     // Determina sugerencia.
     final lastMetrics = sessionMetrics.first;
@@ -167,7 +171,7 @@ class ProgressionEngine {
     // Criterio 1: Si las reps aumentaron consistentemente y RPE <= 8, sugerir aumentar carga.
     if (repsTrend > 0 && (rpeTrend <= 0 || rpeTrend < 0.5)) {
       final lastReps = lastMetrics.avgReps ?? 8;
-      if (lastReps != null && lastReps >= 10) {
+      if (lastReps >= 10) {
         // Ya hizo ≥10 reps: puede aumentar carga.
         suggestedLoad = (lastMetrics.avgLoad ?? 0) * 1.05; // +5%
         suggestedReps = 8; // Volver a rango de 8–10

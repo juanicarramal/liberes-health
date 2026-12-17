@@ -40,6 +40,7 @@ class Exercise {
     required this.tips,
     this.alternatives = const [],
     this.beginnerFriendly = true,
+    this.provenance = 'Autoría propia Liberes Health',
   });
 
   final String id;
@@ -51,8 +52,12 @@ class Exercise {
   final List<String> tips;
   final List<String> alternatives;
   final bool beginnerFriendly;
+  final String provenance;
 
   String get muscleLabels => muscles.map((m) => m.label).join(', ');
+
+  /// Ruta del asset SVG de ilustración (autoría propia, offline).
+  String get illustrationAsset => 'assets/exercises/$id.svg';
 }
 
 const exerciseCatalog = <Exercise>[

@@ -8,11 +8,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design.dart';
 import '../../core/ledger.dart';
-import '../../core/models.dart';
 import '../../core/routine_engine.dart';
 import '../../core/weekly_planner.dart';
 import 'exercise_catalog.dart';
-import '../records/records.dart';
 
 class WeeklyPlanPage extends StatefulWidget {
   const WeeklyPlanPage(this.ledger, {super.key});
@@ -172,7 +170,6 @@ class _DayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasSession = session != null;
-    final isRest = session == null;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),

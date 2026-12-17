@@ -34,7 +34,6 @@ class SessionTimerState extends State<SessionTimer> {
   late int _remaining;
   Timer? _ticker;
   bool _running = false;
-  DateTime? _lastResume;
 
   @override
   void initState() {
@@ -49,8 +48,7 @@ class SessionTimerState extends State<SessionTimer> {
       final elapsed = DateTime.now().difference(widget.startTimestamp!).inSeconds;
       _remaining = (widget.initialSeconds - elapsed).clamp(0, widget.initialSeconds);
       if (_remaining > 0) {
-        _lastResume = widget.startTimestamp;
-        _running = true;
+          _running = true;
         _ticker?.cancel();
         _ticker = Timer.periodic(const Duration(seconds: 1), _tick);
       }
@@ -84,7 +82,6 @@ class SessionTimerState extends State<SessionTimer> {
     if (_running || _remaining == 0) return;
     setState(() {
       _running = true;
-      _lastResume = DateTime.now();
     });
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 1), _tick);
@@ -94,7 +91,6 @@ class SessionTimerState extends State<SessionTimer> {
     _ticker?.cancel();
     setState(() {
       _running = false;
-      _lastResume = null;
     });
   }
 
@@ -103,7 +99,6 @@ class SessionTimerState extends State<SessionTimer> {
     setState(() {
       _remaining = widget.initialSeconds;
       _running = false;
-      _lastResume = null;
     });
   }
 
@@ -112,7 +107,6 @@ class SessionTimerState extends State<SessionTimer> {
     setState(() {
       _remaining = (_remaining + delta).clamp(0, 3600);
       _running = false;
-      _lastResume = null;
     });
   }
 
