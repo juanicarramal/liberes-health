@@ -5,10 +5,105 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:liberes_health/core/ledger.dart';
 import 'package:liberes_health/core/models.dart';
 import 'package:liberes_health/core/synthetic.dart';
+import 'package:liberes_health/features/nutrition/usda_catalog.dart';
 import 'package:liberes_health/main.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('es_AR'));
+
+  testWidgets('el plan guarda días preferidos en una pantalla compacta', (
+    tester,
+  ) async {
+    final ledger = Ledger(MemoryStore());
+    addTearDown(ledger.dispose);
+    ledger.save(
+      ledger.create(Kind.profile, {'trainingDays': 2, 'name': 'Demo'}),
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(LiberesApp(initialLedger: ledger));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Entreno'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan semanal'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Elegir días'));
+    await tester.tap(find.text('Elegir días'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Martes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Viernes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar días'));
+    await tester.pumpAndSettle();
+
+    expect(ledger.profile?.text('trainingPreferredDays'), 'tuesday,friday');
+    expect(ledger.profile?.text('name'), 'Demo');
+    await tester.ensureVisible(find.text('Según tus días preferidos'));
+    expect(find.text('Según tus días preferidos'), findsOneWidget);
+    final session = find.widgetWithText(ExpansionTile, 'Cuerpo completo').first;
+    await tester.ensureVisible(session);
+    await tester.tap(session);
+    await tester.pumpAndSettle();
+    expect(find.text('Calentamiento'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('guarda la porción USDA con sus nutrientes y procedencia', (
+    tester,
+  ) async {
+    final ledger = Ledger(MemoryStore());
+    addTearDown(ledger.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(LiberesApp(initialLedger: ledger));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    final nutrition = find.text('Nutrición');
+    await tester.ensureVisible(nutrition);
+    await tester.tap(nutrition);
+    await tester.pumpAndSettle();
+    final addFood = find.text('Agregar alimento');
+    await tester.ensureVisible(addFood);
+    await tester.runAsync(() async {
+      await tester.tap(addFood);
+      await loadUsdaCatalog();
+    });
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).first, 'lentejas');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lentejas'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('150 g'));
+    await tester.tap(find.text('150 g'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('174,0 kcal'), findsOneWidget);
+    final save = find.widgetWithText(FilledButton, 'Guardar');
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    await tester.runAsync(() async {
+      await tester.tap(save);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    final record = ledger.records(Kind.nutrition).single;
+    expect(record.number('amount'), 150);
+    expect(record.number('energy'), 174);
+    expect(record.number(UsdaNutrient.fiber.recordKey), closeTo(11.85, 0.01));
+    expect(record.text('source'), contains('FDC 172421'));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('abre un formulario desde resumen y guarda el peso con coma', (
     tester,

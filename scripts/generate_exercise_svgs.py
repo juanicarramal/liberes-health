@@ -18,6 +18,7 @@ Uso:
 """
 
 import argparse
+import math
 import os
 
 STROKE = "#242137"
@@ -40,33 +41,30 @@ def joint(cx, cy):
     return f'<circle cx="{cx}" cy="{cy}" r="2.5" fill="{STROKE}"/>'
 
 
-def arrow(x1, y1, x2, y2):
+def arrowhead(x, y, dx, dy):
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    left = (x - 8 * ux - 4 * uy, y - 8 * uy + 4 * ux)
+    right = (x - 8 * ux + 4 * uy, y - 8 * uy - 4 * ux)
     return (
-        f'<path d="M {x1} {y1} L {x2} {y2}" stroke="{ACCENT}" stroke-width="2" '
-        f'marker-end="url(#arrowhead)" fill="none" stroke-dasharray="4 3"/>'
+        f'<path d="M{x},{y} L{left[0]:.2f},{left[1]:.2f} '
+        f'L{right[0]:.2f},{right[1]:.2f} Z" fill="{ACCENT}"/>'
     )
 
 
-ARROW_DEFS = f'''<defs>
-    <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-      <path d="M0,0 L6,3 L0,6 Z" fill="{ACCENT}"/>
-    </marker>
-  </defs>'''
+def arrow(x1, y1, x2, y2):
+    return (
+        f'<path d="M {x1} {y1} L {x2} {y2}" stroke="{ACCENT}" stroke-width="2" '
+        f'fill="none" stroke-dasharray="4 3"/>'
+        + arrowhead(x2, y2, x2 - x1, y2 - y1)
+    )
 
 
-def wrap(body, label=""):
-    """Envuelve el contenido en un SVG completo con estilo común."""
-    label_el = ""
-    if label:
-        label_el = (
-            f'<text x="100" y="132" text-anchor="middle" font-family="sans-serif" '
-            f'font-size="11" font-weight="700" fill="{STROKE}">{label}</text>'
-        )
+def wrap(body):
+    """Envuelve las formas SVG. La app muestra el nombre como texto accesible."""
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 140" width="200" height="140">
-  {ARROW_DEFS}
   <rect width="200" height="140" fill="#ffffff" rx="10"/>
   {body}
-  {label_el}
 </svg>'''
 
 
@@ -122,6 +120,31 @@ def figure_pushup():
     parts.append("".join(baja))
     parts.append(arrow(90, 50, 90, 70))
     return "".join(parts)
+
+
+def figure_chair_dip():
+    chair = '<path d="M36 68 H80 M42 68 V116 M74 68 V116" fill="none" stroke="#766b88" stroke-width="3"/>'
+    start = "".join([
+        head(91, 25), limb(91, 34, 90, 66), limb(90, 41, 79, 68),
+        limb(90, 66, 132, 88), limb(132, 88, 145, 116),
+    ])
+    end = "".join([
+        head(91, 46), limb(91, 55, 89, 87), limb(90, 61, 69, 78),
+        limb(69, 78, 79, 68), limb(89, 87, 133, 90), limb(133, 90, 145, 116),
+    ])
+    return chair + f'<g opacity="{GHOST_OPACITY}">{start}</g>' + end + arrow(112, 33, 112, 57)
+
+
+def figure_shoulder_tap():
+    return "".join([
+        head(35, 55), limb(44, 59, 157, 80),
+        limb(53, 61, 56, 100), limb(157, 80, 169, 97),
+        limb(157, 80, 160, 100),
+        f'<g opacity="{GHOST_OPACITY}">{limb(64, 63, 71, 94)}</g>',
+        limb(64, 63, 77, 75, accent=True),
+        limb(77, 75, 53, 63, accent=True),
+        arrow(87, 98, 87, 78),
+    ])
 
 
 def figure_plank():
@@ -562,7 +585,8 @@ def figure_russian_twist():
         limb(95, 58, 75, 50), limb(75, 50, 60, 58),  # brazos adelante
         limb(100, 78, 125, 85), limb(125, 85, 145, 80),  # piernas dobladas
         joint(100, 78),
-        f'<path d="M 60 45 A 25 25 0 0 1 85 35" fill="none" stroke="{ACCENT}" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrowhead)"/>',
+        f'<path d="M 60 45 A 25 25 0 0 1 85 35" fill="none" stroke="{ACCENT}" stroke-width="2" stroke-dasharray="4 3"/>'
+        + arrowhead(85, 35, 1, 0.12),
     ]
     return "".join(parts)
 
@@ -622,6 +646,8 @@ PATTERNS = {
     "squat": figure_squat,
     "pushup": figure_pushup,
     "plank": figure_plank,
+    "dip": figure_chair_dip,
+    "shouldertap": figure_shoulder_tap,
     "bridge": figure_bridge,
     "row": figure_row,
     "lunge": figure_lunge,
@@ -669,6 +695,7 @@ EXERCISE_PATTERN = {
     "plancha-lateral-rodillas": "sideplank",
     "plancha-inclinada": "plank",
     "plancha-dinamica": "plank",
+    "plancha-toques-hombro": "shouldertap",
     "bird-dog": "birddog",
     "dead-bug": "deadbug",
     "superman": "superman",
@@ -704,7 +731,7 @@ EXERCISE_PATTERN = {
     "curl-martillo": "curl",
     "press-frances": "press",
     "elevaciones-frontales": "press",
-    "sentadilla-bulgara": "lunge",
+    "zancata-bulgara": "lunge",
     # Gimnasio
     "remo-polea": "row",
     "prensa-piernas": "squat",
@@ -724,10 +751,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     generated = 0
     for exercise_id, pattern in EXERCISE_PATTERN.items():
-        if pattern not in PATTERNS:
-            print(f"  OMITIDO {exercise_id}: patrón '{pattern}' sin figura")
-            continue
-        svg = wrap(PATTERNS[pattern](), label=exercise_id.replace("-", " ").title())
+        svg = wrap(PATTERNS[pattern]())
         path = os.path.join(args.out, f"{exercise_id}.svg")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(svg)

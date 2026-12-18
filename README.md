@@ -73,6 +73,12 @@ Correlaciones descriptivas entre dominios con limitaciones explícitas:
 - **Limitaciones declaradas**: correlación no implica causalidad, datos declarados no medidos, variables no controladas
 - **No es diagnóstico**: solo descripción estadística con evidencia limitada
 
+## Detalle del plan, las sesiones y las comidas
+
+- En **Entreno → Plan semanal**, usá **Elegir días** para guardar tus días preferidos o volver a la distribución automática. Abrí una sesión para ver calentamiento, ejercicios, series, repeticiones, RPE (esfuerzo percibido), descansos y vuelta a la calma.
+- En **Entreno → Catálogo**, combiná la búsqueda con filtros de equipamiento y músculos. Las fichas muestran una ilustración esquemática, ejecución, respiración y alternativas. La ficha y la sesión guiada muestran el historial analizado y el ajuste sugerido cuando hay datos suficientes. En **Historial** podés abrir las series efectivamente registradas.
+- En **Nutrición → Agregar alimento**, podés ajustar los gramos antes de guardar. La ficha muestra calorías, macronutrientes y los demás nutrientes disponibles para esa porción, con la procedencia de FoodData Central. El catálogo USDA reúne 12 fichas SR Legacy y conserva el estado de preparación de cada alimento. El modo demo incluye además alimentos sintéticos identificados como tales.
+
 ## Desarrollo y QA
 
 SDK fijado para esta entrega en Flutter estable **3.50.3** con Dart **3.14.3**. Los pasos de instalación descargan dependencias y artefactos de compilación. El uso en iOS funciona sin cuenta ni servidor.

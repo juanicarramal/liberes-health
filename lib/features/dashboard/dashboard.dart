@@ -136,7 +136,7 @@ class _DashboardState extends State<Dashboard> {
                   ),
                   onTap: activity[i].kind == Kind.document
                       ? widget.documents
-                      : () => showRecord(context, activity[i]),
+                      : () => showRecord(context, activity[i], ledger: ledger),
                 ),
               ],
             ],

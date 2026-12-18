@@ -24,14 +24,6 @@ class NutritionPage extends StatefulWidget {
 }
 
 class _NutritionPageState extends State<NutritionPage> {
-  final _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final entries = widget.ledger.records(Kind.nutrition);
@@ -190,41 +182,54 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   Future<void> _addFood(BuildContext context) async {
-    // Carga el catálogo USDA real desde assets (offline).
-    final usdaCatalog = await loadUsdaCatalog();
-    final selectable = buildSelectableFoods(usdaCatalog);
+    final List<UsdaFood> usdaCatalog;
+    try {
+      usdaCatalog = await loadUsdaCatalog();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir el catálogo de alimentos.'),
+        ),
+      );
+      return;
+    }
 
     if (!context.mounted) return;
     final result = await showDialog<FoodSelection>(
       context: context,
-      builder: (dialogContext) => _FoodPickerDialog(
-        search: _search,
-        ledger: widget.ledger,
-        selectableFoods: selectable,
+      builder: (context) => _FoodPickerDialog(
+        foods: buildSelectableFoods(usdaCatalog, demo: widget.ledger.demo),
       ),
     );
     if (result == null || !context.mounted) return;
 
-    // Guarda el alimento con sus macros y procedencia.
+    final food = result.food;
+    final usda = food.usda;
+    final macros = food.macrosFor(result.grams);
     widget.ledger.save(
       widget.ledger.create(Kind.nutrition, {
-        'name': result.food.name,
-        'foodId': result.food.id,
+        'name': food.name,
+        'foodId': food.id,
         'amount': result.grams,
         'unit': 'g',
         'meal': result.meal,
-        'energy': result.energy,
-        'protein': result.protein,
-        'carbohydrates': result.carbohydrates,
-        'fat': result.fat,
-        'source': result.isUsda
-            ? result.sourceNote
-            : 'base local sintética (demo)',
-        'note': result.isUsda
-            ? 'Datos USDA reales, verificados'
-            : 'Estimación sintética; solo para demo',
-        'isUsda': result.isUsda,
-      }, date: DateTime.now()),
+        'energy': macros.energy,
+        'protein': macros.protein,
+        'carbohydrates': macros.carbs,
+        'fat': macros.fat,
+        'source': food.source,
+        'isUsda': usda != null,
+        if (food.synthetic case final synthetic?) 'note': synthetic.uncertainty,
+        if (usda != null) ...{
+          'foodState': usda.state,
+          'foodSourceName': usda.sourceName,
+          'foodSourceVersion': usda.provenance.version,
+          'foodSourceVerified': usda.provenance.verified,
+          for (final entry in usda.nutrientsFor(result.grams).entries)
+            entry.key.recordKey: entry.value,
+        },
+      }),
     );
   }
 
@@ -324,292 +329,285 @@ class _MacroCard extends StatelessWidget {
 }
 
 class FoodSelection {
-  const FoodSelection({
-    required this.food,
-    required this.grams,
-    required this.meal,
-    required this.energy,
-    required this.protein,
-    required this.carbohydrates,
-    required this.fat,
-    this.isUsda = false,
-    this.sourceNote = '',
-  });
-
-  final FoodItem food;
+  const FoodSelection(this.food, this.grams, this.meal);
+  final SelectableFood food;
   final double grams;
   final String meal;
-  final double energy;
-  final double protein;
-  final double carbohydrates;
-  final double fat;
-  final bool isUsda;
-  final String sourceNote;
 }
 
-/// Representa un alimento seleccionable (sintético o USDA real).
 class SelectableFood {
-  const SelectableFood({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.category,
-    required this.portions,
-    required this.isUsda,
-    this.usdaFood,
-  });
+  const SelectableFood.usda(UsdaFood food) : usda = food, synthetic = null;
+  const SelectableFood.synthetic(FoodItem food) : synthetic = food, usda = null;
 
-  final String id;
-  final String name;
-  final String description;
-  final String category;
-  final List<Portion> portions;
-  final bool isUsda;
-  final UsdaFood? usdaFood;
+  final UsdaFood? usda;
+  final FoodItem? synthetic;
+
+  String get id => usda?.id ?? synthetic!.id;
+  String get name => usda?.name ?? synthetic!.name;
+  String get description => usda?.state ?? synthetic!.category;
+  String get source => switch (usda) {
+    final food? => '${food.provenance.source} · FDC ${food.fdcId}',
+    null => 'Base local sintética (demo)',
+  };
+
+  List<Portion> get portions =>
+      synthetic?.portions ??
+      const [
+        Portion('100 g', 100, 1),
+        Portion('150 g', 150, 1.5),
+        Portion('80 g', 80, 0.8),
+      ];
+
+  bool matches(String query) {
+    final searchable = [
+      name,
+      description,
+      source,
+      usda?.foodCategory ?? '',
+      usda?.sourceName ?? '',
+    ].join(' ').toLowerCase();
+    return searchable.contains(query.trim().toLowerCase());
+  }
+
+  ({double energy, double protein, double carbs, double fat}) macrosFor(
+    double grams,
+  ) {
+    if (usda case final food?) return food.scaleTo(grams);
+    final food = synthetic!;
+    final base = food.portions.first;
+    final factor = grams * base.factor / base.grams;
+    return (
+      energy: food.energy * factor,
+      protein: food.protein * factor,
+      carbs: food.carbohydrates * factor,
+      fat: food.fat * factor,
+    );
+  }
 }
 
-/// Construye la lista unificada de alimentos seleccionables.
-List<SelectableFood> buildSelectableFoods(List<UsdaFood> usdaCatalog) {
-  final result = <SelectableFood>[];
-  // Alimentos USDA reales (prioritarios, datos verificados)
-  for (final f in usdaCatalog) {
-    result.add(SelectableFood(
-      id: f.id,
-      name: f.name,
-      description: '${f.description} · ${f.provenance.source}',
-      category: 'USDA real',
-      portions: [
-        const Portion('100 g', 100, 1),
-        const Portion('Porción (150 g)', 150, 1.5),
-        const Portion('Porción (80 g)', 80, 0.8),
-      ],
-      isUsda: true,
-      usdaFood: f,
-    ));
-  }
-  // Alimentos sintéticos (solo demo)
-  for (final f in foodDatabase) {
-    result.add(SelectableFood(
-      id: f.id,
-      name: '${f.name} (sintético)',
-      description: f.description,
-      category: 'Sintético (demo)',
-      portions: f.portions,
-      isUsda: false,
-    ));
-  }
-  return result;
-}
+List<SelectableFood> buildSelectableFoods(
+  List<UsdaFood> catalog, {
+  required bool demo,
+}) => [
+  for (final food in catalog) SelectableFood.usda(food),
+  if (demo)
+    for (final food in foodDatabase) SelectableFood.synthetic(food),
+];
 
 class _FoodPickerDialog extends StatefulWidget {
-  const _FoodPickerDialog({
-    required this.search,
-    required this.ledger,
-    required this.selectableFoods,
-  });
-
-  final TextEditingController search;
-  final Ledger ledger;
-  final List<SelectableFood> selectableFoods;
+  const _FoodPickerDialog({required this.foods});
+  final List<SelectableFood> foods;
 
   @override
   State<_FoodPickerDialog> createState() => _FoodPickerDialogState();
 }
 
 class _FoodPickerDialogState extends State<_FoodPickerDialog> {
+  final _grams = TextEditingController();
   String _query = '';
-  String? _category;
+  bool? _usdaOnly;
   SelectableFood? _selected;
-  String _selectedPortion = '100 g';
   String _meal = 'Comida';
 
   @override
+  void dispose() {
+    _grams.dispose();
+    super.dispose();
+  }
+
+  void _choose(SelectableFood food) {
+    setState(() {
+      _selected = food;
+      _grams.text = decimal(food.portions.first.grams, digits: 0);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    List<SelectableFood> results;
-    if (_query.isNotEmpty) {
-      final q = _query.toLowerCase().trim();
-      results = widget.selectableFoods
-          .where((f) =>
-              f.name.toLowerCase().contains(q) ||
-              f.category.toLowerCase().contains(q))
-          .toList();
-    } else if (_category != null) {
-      results =
-          widget.selectableFoods.where((f) => f.category == _category).toList();
-    } else {
-      results = widget.selectableFoods;
-    }
+    final food = _selected;
+    final amount = parseDecimal(_grams.text);
+    final grams = amount != null && amount > 0 && amount <= 5000
+        ? amount
+        : null;
+    final results = widget.foods.where((food) {
+      final sourceMatches =
+          _usdaOnly == null || (food.usda != null) == _usdaOnly;
+      return sourceMatches && food.matches(_query);
+    }).toList();
 
     return AlertDialog(
-      title: const Text(
-        'Agregar alimento',
-        style: TextStyle(fontWeight: FontWeight.w800),
-      ),
+      scrollable: true,
+      title: Text(food?.name ?? 'Agregar alimento'),
       content: SizedBox(
-        width: 520,
+        width: 480,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              controller: widget.search,
-              decoration: const InputDecoration(
-                hintText: 'Buscar alimento…',
-                prefixIcon: Icon(Icons.search_rounded),
+            if (food == null) ...[
+              TextFormField(
+                initialValue: _query,
+                decoration: const InputDecoration(
+                  hintText: 'Buscar alimento…',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+                onChanged: (query) => setState(() => _query = query),
               ),
-              onChanged: (q) => setState(() => _query = q),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              children: [
-                ChoiceChip(
-                  label: const Text('Todos'),
-                  selected: _category == null,
-                  onSelected: (_) => setState(() => _category = null),
-                ),
-                ChoiceChip(
-                  label: const Text('USDA real'),
-                  selected: _category == 'USDA real',
-                  onSelected: (_) => setState(() => _category = 'USDA real'),
-                ),
-                ChoiceChip(
-                  label: const Text('Sintético (demo)'),
-                  selected: _category == 'Sintético (demo)',
-                  onSelected: (_) =>
-                      setState(() => _category = 'Sintético (demo)'),
-                ),
-                for (final cat in foodCategories())
-                  ChoiceChip(
-                    label: Text(cat),
-                    selected: _category == cat,
-                    onSelected: (_) => setState(() => _category = cat),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: SizedBox(
-                height: 300,
-                child: ListView.builder(
-                  itemCount: results.length,
-                  itemBuilder: (context, index) {
-                    final food = results[index];
-                    return ListTile(
-                      leading: Icon(
-                        food.isUsda
-                            ? Icons.verified_outlined
-                            : Icons.science_outlined,
-                        color: food.isUsda ? forest : muted,
-                        size: 20,
+              if (widget.foods.any((item) => item.synthetic != null))
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (value, label) in const [
+                      (null, 'Todos'),
+                      (true, 'USDA'),
+                      (false, 'Sintético'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: value == _usdaOnly,
+                        onSelected: (_) => setState(() => _usdaOnly = value),
                       ),
-                      title: Text(food.name),
-                      subtitle: Text(food.description),
-                      selected: _selected?.id == food.id,
-                      onTap: () => setState(() {
-                        _selected = food;
-                        _selectedPortion = food.portions.first.label;
-                      }),
-                    );
-                  },
+                  ],
                 ),
+              const SizedBox(height: 12),
+              if (results.isEmpty)
+                const Text('No encontramos alimentos para esa búsqueda.')
+              else
+                for (final item in results)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      item.usda != null
+                          ? Icons.restaurant_outlined
+                          : Icons.science_outlined,
+                    ),
+                    title: Text(item.name),
+                    subtitle: Text(
+                      '${item.description} · '
+                      '${item.usda != null ? 'USDA' : 'Sintético (demo)'}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _choose(item),
+                  ),
+            ] else ...[
+              Text(
+                '${food.description} · ${food.source}',
+                style: const TextStyle(color: muted),
               ),
-            ),
-            if (_selected != null) ...[
-              const Divider(height: 20),
-              DropdownButtonFormField<String>(
-                initialValue: _selectedPortion,
-                decoration: const InputDecoration(labelText: 'Porción'),
-                items: _selected!.portions
-                    .map((p) => DropdownMenuItem(
-                          value: p.label,
-                          child: Text('${p.label} (${p.grams.round()}g)'),
-                        ))
-                    .toList(),
-                onChanged: (v) => setState(() => _selectedPortion = v ?? '100 g'),
+              if (food.usda case final usda?)
+                Text(usda.sourceName, style: const TextStyle(color: muted)),
+              if (food.synthetic case final synthetic?)
+                Text('Estimación sintética · ${synthetic.uncertainty}'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final portion in food.portions)
+                    ChoiceChip(
+                      label: Text(
+                        food.usda != null
+                            ? portion.label
+                            : '${portion.label} · ${decimal(portion.grams, digits: 0)} g',
+                      ),
+                      selected: portion.grams == grams,
+                      onSelected: (_) => setState(() {
+                        _grams.text = decimal(portion.grams, digits: 0);
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _grams,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Cantidad (g)',
+                  errorText: grams == null ? 'Ingresá hasta 5.000 g.' : null,
+                ),
+                onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _meal,
                 decoration: const InputDecoration(labelText: 'Comida del día'),
-                items: const [
-                  DropdownMenuItem(value: 'Desayuno', child: Text('Desayuno')),
-                  DropdownMenuItem(value: 'Almuerzo', child: Text('Almuerzo')),
-                  DropdownMenuItem(value: 'Merienda', child: Text('Merienda')),
-                  DropdownMenuItem(value: 'Cena', child: Text('Cena')),
+                items: [
+                  for (final meal in const [
+                    'Comida',
+                    'Desayuno',
+                    'Almuerzo',
+                    'Merienda',
+                    'Cena',
+                  ])
+                    DropdownMenuItem(value: meal, child: Text(meal)),
                 ],
-                onChanged: (v) => setState(() => _meal = v ?? 'Comida'),
+                onChanged: (value) => setState(() => _meal = value ?? 'Comida'),
               ),
+              if (grams != null) _PortionDetails(food: food, grams: grams),
             ],
           ],
         ),
       ),
       actions: [
+        if (food != null)
+          TextButton(
+            onPressed: () => setState(() => _selected = null),
+            child: const Text('Cambiar alimento'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _selected == null
-              ? null
-              : () {
-                  final sel = _selected!;
-                  final portion = sel.portions.firstWhere(
-                    (p) => p.label == _selectedPortion,
-                    orElse: () => sel.portions.first,
-                  );
-                  if (sel.isUsda && sel.usdaFood != null) {
-                    // Cálculo determinístico sobre datos USDA reales.
-                    final scaled = sel.usdaFood!.scaleTo(portion.grams);
-                    Navigator.pop(
-                      context,
-                      FoodSelection(
-                        food: FoodItem(
-                          id: sel.id,
-                          name: sel.name,
-                          category: sel.category,
-                          portions: sel.portions,
-                          energy: scaled.energy,
-                          protein: scaled.protein,
-                          carbohydrates: scaled.carbs,
-                          fat: scaled.fat,
-                        ),
-                        grams: portion.grams,
-                        meal: _meal,
-                        energy: scaled.energy,
-                        protein: scaled.protein,
-                        carbohydrates: scaled.carbs,
-                        fat: scaled.fat,
-                        isUsda: true,
-                        sourceNote:
-                            '${sel.usdaFood!.provenance.source} · fdcId ${sel.usdaFood!.fdcId}',
-                      ),
-                    );
-                  } else {
-                    Navigator.pop(
-                      context,
-                      FoodSelection(
-                        food: FoodItem(
-                          id: sel.id,
-                          name: sel.name,
-                          category: sel.category,
-                          portions: sel.portions,
-                          energy: 0,
-                          protein: 0,
-                          carbohydrates: 0,
-                          fat: 0,
-                        ),
-                        grams: portion.grams,
-                        meal: _meal,
-                        energy: 0,
-                        protein: 0,
-                        carbohydrates: 0,
-                        fat: 0,
-                      ),
-                    );
-                  }
-                },
-          child: const Text('Agregar'),
+        if (food != null)
+          FilledButton(
+            onPressed: grams == null
+                ? null
+                : () =>
+                      Navigator.pop(context, FoodSelection(food, grams, _meal)),
+            child: const Text('Guardar'),
+          ),
+      ],
+    );
+  }
+}
+
+class _PortionDetails extends StatelessWidget {
+  const _PortionDetails({required this.food, required this.grams});
+  final SelectableFood food;
+  final double grams;
+
+  @override
+  Widget build(BuildContext context) {
+    final macros = food.macrosFor(grams);
+    final nutrients = food.usda?.nutrientsFor(grams) ?? {};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 16),
+        const SectionHeading('Porción estimada'),
+        Text(
+          '${decimal(macros.energy)} kcal · '
+          '${decimal(macros.protein)} g proteínas',
         ),
+        Text(
+          '${decimal(macros.carbs)} g carbohidratos · '
+          '${decimal(macros.fat)} g grasas',
+        ),
+        if (nutrients.isNotEmpty)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            expandedAlignment: Alignment.centerLeft,
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            title: const Text('Otros nutrientes'),
+            children: [
+              for (final entry in nutrients.entries)
+                Text(
+                  '${entry.key.label} · '
+                  '${decimal(entry.value, digits: 2)} ${entry.key.unit}',
+                ),
+            ],
+          ),
       ],
     );
   }

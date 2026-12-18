@@ -21,6 +21,7 @@ class ProgressionSuggestion {
     required this.suggestedRpe,
     required this.confidence,
     required this.reasoning,
+    required this.sessionsAnalyzed,
     required this.warnings,
   });
 
@@ -34,6 +35,7 @@ class ProgressionSuggestion {
   final double? suggestedRpe;
   final ProgressionConfidence confidence;
   final String reasoning;
+  final int sessionsAnalyzed;
   final List<String> warnings;
 }
 
@@ -70,12 +72,21 @@ class ProgressionEngine {
       return null;
     }
 
+    final interrupted = ledger
+        .records(Kind.session)
+        .where((session) => session.fields['completed'] == false)
+        .map((session) => session.id)
+        .toSet();
+
     // Agrupa por sesión.
     final sessions = <String, List<Record>>{};
     for (final se in sessionExercises) {
       final sessionId = se.text('sessionId');
+      if (sessionId.isEmpty || interrupted.contains(sessionId)) continue;
       sessions.putIfAbsent(sessionId, () => []).add(se);
     }
+
+    if (sessions.isEmpty) return null;
 
     // Requiere mínimo de sesiones para sugerir progresión.
     if (sessions.length < minSessions) {
@@ -89,7 +100,9 @@ class ProgressionEngine {
         currentRpe: null,
         suggestedRpe: null,
         confidence: ProgressionConfidence.low,
-        reasoning: 'Se requieren al menos $minSessions sesiones para sugerir '
+        sessionsAnalyzed: sessions.length,
+        reasoning:
+            'Se requieren al menos $minSessions sesiones para sugerir '
             'progresión. Tenés ${sessions.length} hasta ahora.',
         warnings: const ['Datos insuficientes'],
       );
@@ -145,7 +158,9 @@ class ProgressionEngine {
         currentRpe: sessionMetrics.first.avgRpe,
         suggestedRpe: null,
         confidence: ProgressionConfidence.none,
-        reasoning: 'Se detectó dolor significativo en sesiones recientes. '
+        sessionsAnalyzed: sessionMetrics.length,
+        reasoning:
+            'Se detectó dolor significativo en sesiones recientes. '
             'No se recomienda aumentar carga hasta que el dolor desaparezca. '
             'Consultá a un profesional de la salud si el dolor persiste.',
         warnings: const ['Dolor reportado en sesiones recientes'],
@@ -168,20 +183,31 @@ class ProgressionEngine {
     final reasoning = <String>[];
     final warnings = <String>[];
 
-    // Criterio 1: Si las reps aumentaron consistentemente y RPE <= 8, sugerir aumentar carga.
-    if (repsTrend > 0 && (rpeTrend <= 0 || rpeTrend < 0.5)) {
+    final loaded = (lastMetrics.avgLoad ?? 0) > 0;
+    final moderateEffort =
+        lastMetrics.avgRpe != null && lastMetrics.avgRpe! <= 8;
+    // Un aumento de peso requiere carga positiva y esfuerzo reciente informado.
+    if (repsTrend > 0 && rpeTrend < 0.5 && moderateEffort) {
       final lastReps = lastMetrics.avgReps ?? 8;
-      if (lastReps >= 10) {
+      if (lastReps >= 10 && loaded) {
         // Ya hizo ≥10 reps: puede aumentar carga.
-        suggestedLoad = (lastMetrics.avgLoad ?? 0) * 1.05; // +5%
+        suggestedLoad = lastMetrics.avgLoad! * 1.05; // +5%
         suggestedReps = 8; // Volver a rango de 8–10
-        reasoning.add('Tus repeticiones aumentaron consistentemente. '
-            'Podés aumentar la carga ~5% y volver al rango de 8–10 reps.');
-      } else {
+        reasoning.add(
+          'Tus repeticiones aumentaron consistentemente. '
+          'Podés aumentar la carga ~5% y volver al rango de 8–10 reps.',
+        );
+      } else if (lastReps < 10) {
         // Aún no llega a 10 reps: sugerir mantener carga y buscar más reps.
         suggestedReps = (lastReps + 1).clamp(0, 12);
-        reasoning.add('Buscá agregar 1–2 repeticiones más con la carga actual '
-            'antes de aumentar el peso.');
+        reasoning.add(
+          'Buscá agregar 1–2 repeticiones más con la carga actual '
+          'antes de aumentar el peso.',
+        );
+      } else {
+        reasoning.add(
+          'Tus repeticiones aumentaron. Seguí registrando tus series para ver la tendencia.',
+        );
       }
     }
     // Criterio 2: Si RPE aumentó y carga se mantiene, sugerir bajar carga o reps.
@@ -197,10 +223,16 @@ class ProgressionEngine {
           'actual hasta que recuperes el rango de repeticiones previo.');
     }
     // Criterio 4: Si todo se mantiene estable, sugerir pequeño aumento.
-    else if (loadTrend >= 0 && repsTrend >= 0 && rpeTrend <= 0.5) {
-      suggestedLoad = (lastMetrics.avgLoad ?? 0) * 1.02; // +2%
-      reasoning.add('Progreso estable. Podés aumentar la carga ~2% para '
-          'seguir progresando gradualmente.');
+    else if (loaded &&
+        moderateEffort &&
+        loadTrend >= 0 &&
+        repsTrend >= 0 &&
+        rpeTrend <= 0.5) {
+      suggestedLoad = lastMetrics.avgLoad! * 1.02; // +2%
+      reasoning.add(
+        'Progreso estable. Podés aumentar la carga ~2% para '
+        'seguir progresando gradualmente.',
+      );
     }
     // Criterio 5: Sin tendencia clara.
     else {
@@ -230,6 +262,7 @@ class ProgressionEngine {
       currentRpe: lastMetrics.avgRpe,
       suggestedRpe: suggestedRpe,
       confidence: confidence,
+      sessionsAnalyzed: sessionMetrics.length,
       reasoning: reasoning.join(' '),
       warnings: warnings,
     );

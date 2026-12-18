@@ -7,29 +7,36 @@
       "sourceName": "Cereals, oats, regular and quick, not fortified, dry",
       "state": "cruda/seca",
       "foodCategory": "Breakfast Cereals",
+      "dataType": "SR Legacy",
       "nutrients": {
-        "energy_kcal": 379,
-        "protein_g": 13.2,
+        "energy_kcal": 379.0,
+        "protein_g": 13.15,
         "fat_g": 6.52,
         "carbs_g": 67.7,
         "fiber_g": 10.1,
+        "sugars_g": 0.99,
+        "calcium_mg": 52.0,
         "iron_mg": 4.25,
-        "magnesium_mg": 138,
-        "potassium_mg": 362,
-        "calcium_mg": 52,
-        "sodium_mg": 6,
-        "zinc_mg": 3.64
+        "magnesium_mg": 138.0,
+        "potassium_mg": 362.0,
+        "sodium_mg": 6.0,
+        "zinc_mg": 3.64,
+        "selenium_ug": 28.9,
+        "vitamin_c_mg": 0.0,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 1.11,
+        "cholesterol_mg": 0.0
       },
       "units": {
         "energy": "kcal",
         "macros": "g",
-        "micros": "mg"
+        "micros": "mg/µg"
       },
       "provenance": {
         "source": "USDA FoodData Central (SR Legacy)",
-        "version": "2026-12-17",
+        "version": "2019-04-01",
         "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-        "importedAt": "2026-12-17T00:00:00Z",
+        "importedAt": "2026-12-18T15:52:13.564015+00:00",
         "verified": true
       }
     },
@@ -40,18 +47,25 @@
       "sourceName": "Egg, whole, raw, fresh",
       "state": "crudo",
       "foodCategory": "Dairy and Egg Products",
+      "dataType": "SR Legacy",
       "nutrients": {
-        "energy_kcal": 143,
-        "protein_g": 12.6,
+        "energy_kcal": 143.0,
+        "protein_g": 12.56,
         "fat_g": 9.51,
         "carbs_g": 0.72,
-        "fiber_g": 0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.37,
+        "calcium_mg": 56.0,
         "iron_mg": 1.75,
-        "potassium_mg": 138,
-        "sodium_mg": 142,
-        "cholesterol_mg": 372,
+        "magnesium_mg": 12.0,
+        "potassium_mg": 138.0,
+        "sodium_mg": 142.0,
+        "zinc_mg": 1.29,
+        "selenium_ug": 30.7,
+        "vitamin_c_mg": 0.0,
         "vitamin_b12_ug": 0.89,
-        "selenium_ug": 30.7
+        "saturated_fat_g": 3.126,
+        "cholesterol_mg": 372.0
       },
       "units": {
         "energy": "kcal",
@@ -60,9 +74,9 @@
       },
       "provenance": {
         "source": "USDA FoodData Central (SR Legacy)",
-        "version": "2026-12-17",
+        "version": "2019-04-01",
         "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-        "importedAt": "2026-12-17T00:00:00Z",
+        "importedAt": "2026-12-18T15:52:13.565111+00:00",
         "verified": true
       }
     },
@@ -73,16 +87,24 @@
       "sourceName": "Rice, white, medium-grain, raw, enriched",
       "state": "crudo",
       "foodCategory": "Cereal Grains and Pasta",
+      "dataType": "SR Legacy",
       "nutrients": {
-        "energy_kcal": 360,
+        "energy_kcal": 360.0,
         "protein_g": 6.61,
         "fat_g": 0.58,
-        "carbs_g": 79.3,
+        "carbs_g": 79.34,
         "fiber_g": 1.4,
+        "calcium_mg": 9.0,
         "iron_mg": 4.36,
-        "potassium_mg": 86,
-        "sodium_mg": 1,
-        "selenium_ug": 15.1
+        "magnesium_mg": 35.0,
+        "potassium_mg": 86.0,
+        "sodium_mg": 1.0,
+        "zinc_mg": 1.16,
+        "selenium_ug": 15.1,
+        "vitamin_c_mg": 0.0,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.158,
+        "cholesterol_mg": 0.0
       },
       "units": {
         "energy": "kcal",
@@ -91,9 +113,9 @@
       },
       "provenance": {
         "source": "USDA FoodData Central (SR Legacy)",
-        "version": "2026-12-17",
+        "version": "2019-04-01",
         "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-        "importedAt": "2026-12-17T00:00:00Z",
+        "importedAt": "2026-12-18T15:52:13.565385+00:00",
         "verified": true
       }
     },
@@ -104,27 +126,36 @@
       "sourceName": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
       "state": "crudo",
       "foodCategory": "Poultry Products",
+      "dataType": "SR Legacy",
       "nutrients": {
-        "energy_kcal": 165,
+        "energy_kcal": 120.0,
         "protein_g": 22.5,
         "fat_g": 2.62,
-        "carbs_g": 0,
+        "carbs_g": 0.0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.0,
+        "calcium_mg": 5.0,
         "iron_mg": 0.37,
-        "potassium_mg": 334,
-        "sodium_mg": 45,
+        "magnesium_mg": 28.0,
+        "potassium_mg": 334.0,
+        "sodium_mg": 45.0,
         "zinc_mg": 0.68,
-        "cholesterol_mg": 73
+        "selenium_ug": 22.8,
+        "vitamin_c_mg": 0.0,
+        "vitamin_b12_ug": 0.21,
+        "saturated_fat_g": 0.563,
+        "cholesterol_mg": 73.0
       },
       "units": {
         "energy": "kcal",
         "macros": "g",
-        "micros": "mg"
+        "micros": "mg/µg"
       },
       "provenance": {
         "source": "USDA FoodData Central (SR Legacy)",
-        "version": "2026-12-17",
+        "version": "2019-04-01",
         "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-        "importedAt": "2026-12-17T00:00:00Z",
+        "importedAt": "2026-12-18T15:52:13.565906+00:00",
         "verified": true
       }
     },
@@ -135,27 +166,36 @@
       "sourceName": "Beef, round, outside round, bottom round, steak, separable lean and fat, trimmed to 0\" fat, select, raw",
       "state": "cruda",
       "foodCategory": "Beef Products",
+      "dataType": "SR Legacy",
       "nutrients": {
-        "energy_kcal": 157,
-        "protein_g": 22.2,
+        "energy_kcal": 129.0,
+        "protein_g": 22.15,
         "fat_g": 3.83,
-        "carbs_g": 0,
+        "carbs_g": 0.0,
+        "fiber_g": 0.0,
+        "sugars_g": 0.0,
+        "calcium_mg": 5.0,
         "iron_mg": 2.91,
-        "potassium_mg": 360,
-        "sodium_mg": 62,
+        "magnesium_mg": 24.0,
+        "potassium_mg": 360.0,
+        "sodium_mg": 62.0,
         "zinc_mg": 4.31,
-        "cholesterol_mg": 61
+        "selenium_ug": 30.3,
+        "vitamin_c_mg": 0.0,
+        "vitamin_b12_ug": 3.61,
+        "saturated_fat_g": 1.4,
+        "cholesterol_mg": 61.0
       },
       "units": {
         "energy": "kcal",
         "macros": "g",
-        "micros": "mg"
+        "micros": "mg/µg"
       },
       "provenance": {
         "source": "USDA FoodData Central (SR Legacy)",
-        "version": "2026-12-17",
+        "version": "2019-04-01",
         "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-        "importedAt": "2026-12-17T00:00:00Z",
+        "importedAt": "2026-12-18T15:52:13.566436+00:00",
         "verified": true
       }
     },
@@ -166,42 +206,360 @@
       "sourceName": "Bananas, raw",
       "state": "cruda",
       "foodCategory": "Fruits and Fruit Juices",
+      "dataType": "SR Legacy",
       "nutrients": {
-        "energy_kcal": 89,
+        "energy_kcal": 89.0,
         "protein_g": 1.09,
         "fat_g": 0.33,
-        "carbs_g": 22.8,
+        "carbs_g": 22.84,
         "fiber_g": 2.6,
-        "potassium_mg": 358,
-        "calcium_mg": 5
+        "sugars_g": 12.23,
+        "calcium_mg": 5.0,
+        "iron_mg": 0.26,
+        "magnesium_mg": 27.0,
+        "potassium_mg": 358.0,
+        "sodium_mg": 1.0,
+        "zinc_mg": 0.15,
+        "selenium_ug": 1.0,
+        "vitamin_c_mg": 8.7,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.112,
+        "cholesterol_mg": 0.0
       },
       "units": {
         "energy": "kcal",
         "macros": "g",
-        "micros": "mg"
+        "micros": "mg/µg"
       },
       "provenance": {
         "source": "USDA FoodData Central (SR Legacy)",
-        "version": "2026-12-17",
+        "version": "2019-04-01",
         "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-        "importedAt": "2026-12-17T00:00:00Z",
+        "importedAt": "2026-12-18T15:52:13.566958+00:00",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-171688",
+      "fdcId": 171688,
+      "name": "Manzana con cáscara",
+      "sourceName": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+      "state": "cruda",
+      "foodCategory": "Fruits and Fruit Juices",
+      "dataType": "SR Legacy",
+      "nutrients": {
+        "energy_kcal": 52.0,
+        "protein_g": 0.26,
+        "fat_g": 0.17,
+        "carbs_g": 13.81,
+        "fiber_g": 2.4,
+        "sugars_g": 10.39,
+        "calcium_mg": 6.0,
+        "iron_mg": 0.12,
+        "magnesium_mg": 5.0,
+        "potassium_mg": 107.0,
+        "sodium_mg": 1.0,
+        "zinc_mg": 0.04,
+        "selenium_ug": 0.0,
+        "vitamin_c_mg": 4.6,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.028,
+        "cholesterol_mg": 0.0
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2019-04-01",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-18T15:52:13.567323+00:00",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-172421",
+      "fdcId": 172421,
+      "name": "Lentejas",
+      "sourceName": "Lentils, mature seeds, cooked, boiled, without salt",
+      "state": "cocidas sin sal",
+      "foodCategory": "Legumes and Legume Products",
+      "dataType": "SR Legacy",
+      "nutrients": {
+        "energy_kcal": 116.0,
+        "protein_g": 9.02,
+        "fat_g": 0.38,
+        "carbs_g": 20.13,
+        "fiber_g": 7.9,
+        "sugars_g": 1.8,
+        "calcium_mg": 19.0,
+        "iron_mg": 3.33,
+        "magnesium_mg": 36.0,
+        "potassium_mg": 369.0,
+        "sodium_mg": 2.0,
+        "zinc_mg": 1.27,
+        "selenium_ug": 2.8,
+        "vitamin_c_mg": 1.5,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.053,
+        "cholesterol_mg": 0.0
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2019-04-01",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-18T15:52:13.567605+00:00",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-170026",
+      "fdcId": 170026,
+      "name": "Papa con cáscara",
+      "sourceName": "Potatoes, flesh and skin, raw",
+      "state": "cruda",
+      "foodCategory": "Vegetables and Vegetable Products",
+      "dataType": "SR Legacy",
+      "nutrients": {
+        "energy_kcal": 77.0,
+        "protein_g": 2.05,
+        "fat_g": 0.09,
+        "carbs_g": 17.49,
+        "fiber_g": 2.1,
+        "sugars_g": 0.82,
+        "calcium_mg": 12.0,
+        "iron_mg": 0.81,
+        "magnesium_mg": 23.0,
+        "potassium_mg": 425.0,
+        "sodium_mg": 6.0,
+        "zinc_mg": 0.3,
+        "selenium_ug": 0.4,
+        "vitamin_c_mg": 19.7,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.025,
+        "cholesterol_mg": 0.0
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2019-04-01",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-18T15:52:13.567979+00:00",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-169967",
+      "fdcId": 169967,
+      "name": "Brócoli",
+      "sourceName": "Broccoli, cooked, boiled, drained, without salt",
+      "state": "hervido y escurrido, sin sal",
+      "foodCategory": "Vegetables and Vegetable Products",
+      "dataType": "SR Legacy",
+      "nutrients": {
+        "energy_kcal": 35.0,
+        "protein_g": 2.38,
+        "fat_g": 0.41,
+        "carbs_g": 7.18,
+        "fiber_g": 3.3,
+        "sugars_g": 1.39,
+        "calcium_mg": 40.0,
+        "iron_mg": 0.67,
+        "magnesium_mg": 21.0,
+        "potassium_mg": 293.0,
+        "sodium_mg": 41.0,
+        "zinc_mg": 0.45,
+        "selenium_ug": 1.6,
+        "vitamin_c_mg": 64.9,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.079,
+        "cholesterol_mg": 0.0
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2019-04-01",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-18T15:52:13.568297+00:00",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-170457",
+      "fdcId": 170457,
+      "name": "Tomate",
+      "sourceName": "Tomatoes, red, ripe, raw, year round average",
+      "state": "crudo",
+      "foodCategory": "Vegetables and Vegetable Products",
+      "dataType": "SR Legacy",
+      "nutrients": {
+        "energy_kcal": 18.0,
+        "protein_g": 0.88,
+        "fat_g": 0.2,
+        "carbs_g": 3.89,
+        "fiber_g": 1.2,
+        "sugars_g": 2.63,
+        "calcium_mg": 10.0,
+        "iron_mg": 0.27,
+        "magnesium_mg": 11.0,
+        "potassium_mg": 237.0,
+        "sodium_mg": 5.0,
+        "zinc_mg": 0.17,
+        "selenium_ug": 0.0,
+        "vitamin_c_mg": 13.7,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.028,
+        "cholesterol_mg": 0.0
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2019-04-01",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-18T15:52:13.568747+00:00",
+        "verified": true
+      }
+    },
+    {
+      "id": "usda-168462",
+      "fdcId": 168462,
+      "name": "Espinaca",
+      "sourceName": "Spinach, raw",
+      "state": "cruda",
+      "foodCategory": "Vegetables and Vegetable Products",
+      "dataType": "SR Legacy",
+      "nutrients": {
+        "energy_kcal": 23.0,
+        "protein_g": 2.86,
+        "fat_g": 0.39,
+        "carbs_g": 3.63,
+        "fiber_g": 2.2,
+        "sugars_g": 0.42,
+        "calcium_mg": 99.0,
+        "iron_mg": 2.71,
+        "magnesium_mg": 79.0,
+        "potassium_mg": 558.0,
+        "sodium_mg": 79.0,
+        "zinc_mg": 0.53,
+        "selenium_ug": 1.0,
+        "vitamin_c_mg": 28.1,
+        "vitamin_b12_ug": 0.0,
+        "saturated_fat_g": 0.063,
+        "cholesterol_mg": 0.0
+      },
+      "units": {
+        "energy": "kcal",
+        "macros": "g",
+        "micros": "mg/µg"
+      },
+      "provenance": {
+        "source": "USDA FoodData Central (SR Legacy)",
+        "version": "2019-04-01",
+        "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
+        "importedAt": "2026-12-18T15:52:13.569099+00:00",
         "verified": true
       }
     }
   ],
   "manifest": {
-    "generatedAt": "2026-12-17T00:00:00Z",
+    "generatedAt": "2026-12-18T15:52:13.569163+00:00",
     "source": "USDA FoodData Central API (SR Legacy)",
     "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
-    "foodCount": 6,
-    "note": "Catálogo inicial reducido. Los macros y micros fueron verificados en vivo contra la API USDA SR Legacy. Los valores de energía corresponden a los publicados por USDA para cada fdcId. Para ampliar el catálogo, ejecutar scripts/import_usda_foods.py con una API key propia (gratuita en https://fdc.nal.usda.gov/api-key-signup.html).",
+    "foodCount": 12,
+    "errorCount": 0,
+    "errors": [],
     "records": [
-      { "id": "usda-173904", "fdcId": 173904, "name": "Avena arrollada" },
-      { "id": "usda-171287", "fdcId": 171287, "name": "Huevo entero" },
-      { "id": "usda-168879", "fdcId": 168879, "name": "Arroz blanco" },
-      { "id": "usda-171077", "fdcId": 171077, "name": "Pollo (pechuga)" },
-      { "id": "usda-172130", "fdcId": 172130, "name": "Carne vacuna magra" },
-      { "id": "usda-173944", "fdcId": 173944, "name": "Banana" }
+      {
+        "id": "usda-173904",
+        "fdcId": 173904,
+        "name": "Avena arrollada",
+        "sha256": "43c6dcf79d8bea14"
+      },
+      {
+        "id": "usda-171287",
+        "fdcId": 171287,
+        "name": "Huevo entero",
+        "sha256": "f6e3bb054c36b1ec"
+      },
+      {
+        "id": "usda-168879",
+        "fdcId": 168879,
+        "name": "Arroz blanco",
+        "sha256": "1c0ba1a93d33c645"
+      },
+      {
+        "id": "usda-171077",
+        "fdcId": 171077,
+        "name": "Pollo (pechuga)",
+        "sha256": "3f99dd2f324bfe02"
+      },
+      {
+        "id": "usda-172130",
+        "fdcId": 172130,
+        "name": "Carne vacuna magra",
+        "sha256": "29090019adc0ef05"
+      },
+      {
+        "id": "usda-173944",
+        "fdcId": 173944,
+        "name": "Banana",
+        "sha256": "e38797d4df035ac1"
+      },
+      {
+        "id": "usda-171688",
+        "fdcId": 171688,
+        "name": "Manzana con cáscara",
+        "sha256": "9032831f0c0bb8f9"
+      },
+      {
+        "id": "usda-172421",
+        "fdcId": 172421,
+        "name": "Lentejas",
+        "sha256": "a881272b3225bd96"
+      },
+      {
+        "id": "usda-170026",
+        "fdcId": 170026,
+        "name": "Papa con cáscara",
+        "sha256": "3746f85c15e8c036"
+      },
+      {
+        "id": "usda-169967",
+        "fdcId": 169967,
+        "name": "Brócoli",
+        "sha256": "0db546c9a1ce5ea6"
+      },
+      {
+        "id": "usda-170457",
+        "fdcId": 170457,
+        "name": "Tomate",
+        "sha256": "a66d2df292c65316"
+      },
+      {
+        "id": "usda-168462",
+        "fdcId": 168462,
+        "name": "Espinaca",
+        "sha256": "a3f15ca2dc0bcfd0"
+      }
     ]
   }
 }

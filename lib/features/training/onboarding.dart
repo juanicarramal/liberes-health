@@ -47,6 +47,7 @@ class OnboardingResult {
     'trainingDays': daysPerWeek,
     'equipment': equipment.label,
     'trainingRestrictions': restrictions.description,
+    'restrictionNotes': restrictions.notes,
     'kneePain': restrictions.kneePain,
     'backPain': restrictions.backPain,
     'shoulderPain': restrictions.shoulderPain,

@@ -40,3 +40,10 @@ Corte del 15 de diciembre de 2026. Para los repositorios solicitados se inspecci
 Catálogo de ejercicios inicial de autoría propia y sin medios de terceros. Cualquier catálogo ampliado debe conservar fuente, versión, autor y licencia por ítem y por archivo. Nutrición local primero con fuente externa opcional y distinguible. OCR por iOS con evidencia por página, interoperabilidad por HL7 FHIR R4 y datos de salud en un almacén protegido sin cuenta. LLMs, conectores y dependencias nuevas requieren revisión de versión exacta y licencias de distribución antes de agregarse.
 
 La tipografía Manrope incluida conserva el aviso SIL OFL 1.1. El icono y las visualizaciones de la aplicación son propios. [Aviso Manrope](../assets/fonts/OFL-Manrope.txt) · [Fuente](https://github.com/google/fonts/tree/main/ofl/manrope)
+
+
+## Renderizado local de ilustraciones
+
+`flutter_svg` 2.6.0 renderiza las ilustraciones SVG propias del catálogo y de
+la sesión guiada desde los recursos empaquetados. El paquete usa la licencia
+MIT. [Código, versión y licencia](https://pub.dev/packages/flutter_svg/versions/2.6.0/license)

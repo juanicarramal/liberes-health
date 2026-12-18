@@ -269,10 +269,8 @@ class WeeklyPlanner {
     warmup.addAll(['gato-camello', 'rotacion-toracica']);
 
     // Activación cardiovascular ligera.
-    if (!restrictions.noJumping) {
+    if (!restrictions.noJumping && !restrictions.kneePain) {
       warmup.add('jumping-jacks');
-    } else {
-      warmup.add('high-knees');
     }
 
     // Movilidad específica según equipamiento.
@@ -298,19 +296,25 @@ class WeeklyPlanner {
   Map<SessionType, double> _calculateVolumeDistribution(List<PlannedSession> sessions) {
     if (sessions.isEmpty) return {};
 
-    final totalVolume = sessions.fold<double>(
-      0,
-      (sum, s) => sum + s.template.exercises.length,
-    );
-
-    final distribution = <SessionType, double>{};
+    final setsByType = <SessionType, int>{};
+    var totalSets = 0;
     for (final session in sessions) {
-      final volume = session.template.exercises.length.toDouble();
-      final percentage = (volume / totalVolume) * 100;
-      distribution[session.type] = (distribution[session.type] ?? 0) + percentage;
+      final sets = session.template.exercises.fold<int>(
+        0,
+        (sum, exercise) => sum + exercise.sets,
+      );
+      if (sets == 0) continue;
+      totalSets += sets;
+      setsByType.update(
+        session.type,
+        (count) => count + sets,
+        ifAbsent: () => sets,
+      );
     }
-
-    return distribution;
+    if (totalSets == 0) return {};
+    return setsByType.map(
+      (type, sets) => MapEntry(type, sets * 100 / totalSets),
+    );
   }
 
   String _generateExplanation(

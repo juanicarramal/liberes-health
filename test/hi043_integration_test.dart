@@ -14,6 +14,8 @@ import 'package:liberes_health/core/progression_engine.dart';
 import 'package:liberes_health/core/routine_engine.dart';
 import 'package:liberes_health/core/weekly_planner.dart';
 import 'package:liberes_health/features/training/exercise_catalog.dart';
+import 'package:liberes_health/features/nutrition/nutrition.dart';
+import 'package:liberes_health/features/nutrition/usda_catalog.dart';
 
 void main() {
   group('WeeklyPlanner', () {
@@ -76,7 +78,8 @@ void main() {
 
       for (final session in plan.sessions) {
         expect(session.warmup, isNot(contains('jumping-jacks')));
-        expect(session.warmup, contains('high-knees'));
+        expect(session.warmup, isNot(contains('high-knees')));
+        expect(session.warmup, isNotEmpty);
       }
     });
 
@@ -228,6 +231,25 @@ void main() {
       expect(result!.confidence, ProgressionConfidence.high);
       expect(result.suggestedLoad, isNotNull);
       expect(result.suggestedLoad!, greaterThan(10.0));
+      expect(result.sessionsAnalyzed, 5);
+
+      final interrupted = ledger.create(Kind.session, {'completed': false});
+      ledger.save(interrupted);
+      ledger.save(ledger.create(Kind.sessionExercise, {
+        'sessionId': interrupted.id,
+        'exerciseId': 'curl-biceps',
+        'load': 80.0,
+        'reps': 15.0,
+        'rpe': 10.0,
+        'pain': 5.0,
+      }, date: interrupted.date));
+      final withDraft = engine.suggestProgression(
+        ledger: ledger,
+        exerciseId: 'curl-biceps',
+        exerciseName: 'Curl de bíceps',
+      )!;
+      expect(withDraft.currentLoad, 10.0);
+      expect(withDraft.suggestedLoad, result.suggestedLoad);
     });
 
     test('resumen por músculo agrupa volumen', () {
@@ -251,6 +273,33 @@ void main() {
   });
 
   group('Catálogo USDA', () {
+    test('escala porciones USDA y sintéticas y filtra el catálogo privado', () {
+      final catalog = jsonDecode(
+        File('assets/nutrition/usda_catalog.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final foods = (catalog['foods'] as List)
+          .map((item) => UsdaFood.fromJson(item as Map<String, dynamic>))
+          .toList();
+
+      final privateFoods = buildSelectableFoods(foods, demo: false);
+      expect(privateFoods.length, foods.length);
+      expect(privateFoods.every((item) => item.usda != null), isTrue);
+      final oats = privateFoods.firstWhere((item) => item.matches('avena'));
+      expect(
+        oats.macrosFor(125).energy,
+        closeTo(oats.usda!.energyKcal * 1.25, 0.01),
+      );
+      expect(
+        oats.usda!.nutrientsFor(125)[UsdaNutrient.fiber],
+        closeTo(oats.usda!.fiberG! * 1.25, 0.01),
+      );
+
+      final demoFoods = buildSelectableFoods(foods, demo: true);
+      final coffee = demoFoods.firstWhere((item) => item.id == 'cafe');
+      expect(coffee.macrosFor(100).energy, 2.5);
+      expect(coffee.macrosFor(100).protein, 0.15);
+    });
+
     test('carga el catálogo real desde assets', () async {
       // Simula la carga del asset (en test se lee el archivo directamente).
       // ignore: avoid_relative_lib_imports
@@ -260,7 +309,12 @@ void main() {
       final data = jsonDecode(content) as Map<String, dynamic>;
       final foods = data['foods'] as List;
 
-      expect(foods.length, greaterThanOrEqualTo(6));
+      expect(foods.length, greaterThanOrEqualTo(12));
+      Map<String, dynamic> forId(int id) => foods.firstWhere(
+        (food) => food['fdcId'] == id,
+      ) as Map<String, dynamic>;
+      expect(forId(171077)['nutrients']['energy_kcal'], 120);
+      expect(forId(172130)['nutrients']['energy_kcal'], 129);
       for (final f in foods) {
         final map = f as Map<String, dynamic>;
         expect(map['id'], startsWith('usda-'));
@@ -287,6 +341,13 @@ void main() {
   });
 
   group('Ilustraciones SVG (HI04.4)', () {
+    test('cada ejercicio tiene una ilustración con su identificador', () {
+      for (final exercise in exerciseCatalog) {
+        expect(File(exercise.illustrationAsset).existsSync(), isTrue,
+            reason: exercise.id);
+      }
+    });
+
     test('todos los ejercicios del catálogo tienen SVG generado', () {
       // Verifica que el mapeo ejercicio→patrón cubre todos los ejercicios.
       // (Los SVG se generan con scripts/generate_exercise_svgs.py)

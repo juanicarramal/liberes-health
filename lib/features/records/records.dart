@@ -4,6 +4,7 @@ import '../../core/design.dart';
 import '../../core/entry_form.dart';
 import '../../core/ledger.dart';
 import '../../core/models.dart';
+import '../nutrition/usda_catalog.dart';
 
 String kindName(Kind kind) => switch (kind) {
   Kind.profile => 'Perfil',
@@ -82,7 +83,17 @@ String recordDetail(Record r) => switch (r.kind) {
   _ => '',
 };
 
-Future<void> showRecord(BuildContext context, Record record) {
+Future<void> showRecord(BuildContext context, Record record, {Ledger? ledger}) {
+  final series = record.kind == Kind.session
+      ? ledger
+            ?.records(Kind.sessionExercise)
+            .where((entry) => entry.text('sessionId') == record.id)
+            .toList()
+      : null;
+  final exercises = <String, List<Record>>{};
+  for (final entry in series ?? const <Record>[]) {
+    exercises.putIfAbsent(entry.text('exercise'), () => []).add(entry);
+  }
   final details = <(String, String)>[
     ('Fecha', shortDate(record.date)),
     ('Origen', record.origin.label),
@@ -106,6 +117,8 @@ Future<void> showRecord(BuildContext context, Record record) {
       ),
     ],
     if (record.kind == Kind.session) ...[
+      if (record.fields['completed'] case final bool completed)
+        ('Estado', completed ? 'Completada' : 'En curso'),
       ('Carga', _quantity(record, 'load', 'kg')),
       ('RPE informado', _quantity(record, 'rpe', '/ 10')),
       ('Descanso', _quantity(record, 'rest', 's')),
@@ -124,11 +137,19 @@ Future<void> showRecord(BuildContext context, Record record) {
     ].contains(record.kind))
       ('Observaciones', record.text('note')),
     if (record.kind == Kind.nutrition) ...[
-      ('Energía declarada', _quantity(record, 'energy', 'kcal')),
-      ('Proteínas declaradas', _quantity(record, 'protein', 'g')),
-      ('Carbohidratos declarados', _quantity(record, 'carbohydrates', 'g')),
-      ('Grasas declaradas', _quantity(record, 'fat', 'g')),
+      ('Energía', _quantity(record, 'energy', 'kcal')),
+      ('Proteínas', _quantity(record, 'protein', 'g')),
+      ('Carbohidratos', _quantity(record, 'carbohydrates', 'g')),
+      ('Grasas', _quantity(record, 'fat', 'g')),
       ('Fuente', record.text('source')),
+      ('Preparación', record.text('foodState')),
+      ('Nombre en la fuente', record.text('foodSourceName')),
+      ('Versión de la fuente', record.text('foodSourceVersion')),
+      if (record.fields['foodSourceVerified'] == true)
+        ('Verificación', 'Verificado contra FoodData Central'),
+      for (final nutrient in UsdaNutrient.values)
+        if (record.number(nutrient.recordKey) case final amount?)
+          (nutrient.label, '${decimal(amount, digits: 2)} ${nutrient.unit}'),
     ],
     if (record.kind == Kind.symptom)
       ('Zona o contexto', record.text('bodyArea')),
@@ -167,6 +188,29 @@ Future<void> showRecord(BuildContext context, Record record) {
                           ),
                         ),
                         SelectableText(value),
+                        for (final exercise in exercises.entries) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            exercise.key,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          for (final entry
+                              in exercise.value..sort(
+                                (a, b) => (a.number('setNumber') ?? 0)
+                                    .compareTo(b.number('setNumber') ?? 0),
+                              ))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Text(
+                                [
+                                  'Serie ${entry.number('setNumber')?.round() ?? 1}',
+                                  recordDetail(entry),
+                                  if (entry.number('pain') case final pain?)
+                                    'Dolor ${decimal(pain)}/10',
+                                ].join(' · '),
+                              ),
+                            ),
+                        ],
                       ],
                     ),
                   ),
@@ -320,7 +364,8 @@ class RecordsPage extends StatelessWidget {
                       Icons.chevron_right_rounded,
                       color: muted,
                     ),
-                    onTap: () => showRecord(context, records[i]),
+                    onTap: () =>
+                        showRecord(context, records[i], ledger: ledger),
                   ),
                 ],
               ],

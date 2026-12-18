@@ -1,38 +1,107 @@
-/// Página del planificador semanal (HI04.2).
-///
-/// Muestra calendario semanal con sesiones distribuidas, días de descanso,
-/// calentamiento y vuelta a la calma. Permite editar y reprogramar sesiones.
+/// Calendario de entrenamiento y detalle de las sesiones sugeridas.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design.dart';
 import '../../core/ledger.dart';
+import '../../core/models.dart';
 import '../../core/routine_engine.dart';
 import '../../core/weekly_planner.dart';
 import 'exercise_catalog.dart';
 
-class WeeklyPlanPage extends StatefulWidget {
+class WeeklyPlanPage extends StatelessWidget {
   const WeeklyPlanPage(this.ledger, {super.key});
   final Ledger ledger;
 
-  @override
-  State<WeeklyPlanPage> createState() => _WeeklyPlanPageState();
-}
+  static const _planner = WeeklyPlanner();
 
-class _WeeklyPlanPageState extends State<WeeklyPlanPage> {
-  final _planner = const WeeklyPlanner();
-  WeeklyPlan? _plan;
-
-  @override
-  void initState() {
-    super.initState();
-    _generatePlan();
+  Future<void> _editDays(
+    BuildContext context,
+    int frequency,
+    Set<WeekDay> preferred,
+  ) async {
+    final selected = {...preferred};
+    final result = await showDialog<Set<WeekDay>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Días preferidos'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Elegí $frequency días para entrenar.'),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final day in WeekDay.values)
+                      FilterChip(
+                        label: Text(day.label),
+                        selected: selected.contains(day),
+                        onSelected:
+                            selected.length == frequency &&
+                                !selected.contains(day)
+                            ? null
+                            : (active) => update(() {
+                                if (active) {
+                                  selected.add(day);
+                                } else {
+                                  selected.remove(day);
+                                }
+                              }),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, <WeekDay>{}),
+              child: const Text('Usar distribución automática'),
+            ),
+            FilledButton(
+              onPressed: selected.length == frequency
+                  ? () => Navigator.pop(context, selected)
+                  : null,
+              child: const Text('Guardar días'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    final profile = ledger.profile;
+    if (profile == null) return;
+    ledger.save(
+      ledger.create(Kind.profile, {
+        ...profile.fields,
+        'trainingPreferredDays': WeekDay.values
+            .where(result.contains)
+            .map((day) => day.name)
+            .join(','),
+      }),
+    );
   }
 
-  void _generatePlan() {
-    final profile = widget.ledger.profile;
-    if (profile == null) return;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: ledger,
+    builder: (context, _) => _buildPlan(context),
+  );
+
+  Widget _buildPlan(BuildContext context) {
+    final profile = ledger.profile;
+    if (profile == null) {
+      return const Panel(
+        child: Text(
+          'Configurá tu entrenamiento en el perfil para generar un plan.',
+        ),
+      );
+    }
 
     final level = TrainingLevel.values.firstWhere(
       (l) => l.name == profile.text('trainingLevel'),
@@ -57,30 +126,17 @@ class _WeeklyPlanPageState extends State<WeeklyPlanPage> {
       notes: profile.text('restrictionNotes'),
     );
 
-    setState(() {
-      _plan = _planner.generate(
-        level: level,
-        daysPerWeek: days,
-        equipment: equipment,
-        restrictions: restrictions,
-        goal: goal,
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final plan = _plan;
-    if (plan == null) {
-      return const Panel(
-        child: Center(
-          child: Text(
-            'Configurá tu entrenamiento en el perfil para generar un plan.',
-            style: TextStyle(color: muted),
-          ),
-        ),
-      );
-    }
+    final storedDays = profile.text('trainingPreferredDays').split(',');
+    final stored = WeekDay.values.where((day) => storedDays.contains(day.name));
+    final preferred = stored.length == days ? stored.toSet() : <WeekDay>{};
+    final plan = _planner.generate(
+      level: level,
+      daysPerWeek: days,
+      equipment: equipment,
+      restrictions: restrictions,
+      goal: goal,
+      preferredDays: preferred.toList(),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,9 +145,9 @@ class _WeeklyPlanPageState extends State<WeeklyPlanPage> {
           'Plan semanal',
           description: plan.explanation,
           action: FilledButton.icon(
-            onPressed: _generatePlan,
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Regenerar'),
+            onPressed: () => _editDays(context, days, preferred),
+            icon: const Icon(Icons.edit_calendar_outlined),
+            label: const Text('Elegir días'),
           ),
         ),
         const SizedBox(height: 20),
@@ -100,7 +156,12 @@ class _WeeklyPlanPageState extends State<WeeklyPlanPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionHeading('Calendario semanal'),
+              SectionHeading(
+                'Calendario semanal',
+                subtitle: preferred.isEmpty
+                    ? 'Distribución automática'
+                    : 'Según tus días preferidos',
+              ),
               const SizedBox(height: 16),
               _WeeklyCalendar(plan: plan),
             ],
@@ -112,7 +173,11 @@ class _WeeklyPlanPageState extends State<WeeklyPlanPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionHeading('Distribución de volumen'),
+              const SectionHeading(
+                'Distribución de volumen',
+                subtitle:
+                    'Proporción de series planificadas por tipo de sesión',
+              ),
               const SizedBox(height: 16),
               _VolumeDistribution(plan: plan),
             ],
@@ -206,51 +271,66 @@ class _SessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: lilac,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.3)),
+    final exercises = session.template.exercises;
+    final sets = exercises.fold<int>(0, (sum, entry) => sum + entry.sets);
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      expandedAlignment: Alignment.centerLeft,
+      title: Text(
+        session.type.label,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                session.type == SessionType.rest
-                    ? Icons.bed_outlined
-                    : Icons.fitness_center_rounded,
-                size: 18,
-                color: accent,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                session.type.label,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
+      subtitle: Text('${exercises.length} ejercicios · $sets series'),
+      children: [
+        Text(session.template.title),
+        const SizedBox(height: 8),
+        if (session.warmup.isNotEmpty) _Phase('Calentamiento', session.warmup),
+        for (final entry in exercises)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.exercise.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-              ),
-            ],
+                Text(
+                  '${entry.sets} series × ${entry.repRangeMin}–'
+                  '${entry.repRangeMax} reps · RPE ${entry.targetRpe} · '
+                  '${entry.restSeconds} s de descanso',
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            session.template.title,
-            style: const TextStyle(fontSize: 12),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${session.template.exercises.length} ejercicios · '
-            '${session.warmup.length} calentamiento · '
-            '${session.cooldown.length} vuelta a la calma',
-            style: const TextStyle(fontSize: 11, color: muted),
-          ),
-        ],
-      ),
+        if (exercises.isEmpty)
+          const Text('Sin ejercicios para esta configuración.'),
+        if (session.cooldown.isNotEmpty)
+          _Phase('Vuelta a la calma', session.cooldown),
+      ],
     );
   }
+}
+
+class _Phase extends StatelessWidget {
+  const _Phase(this.title, this.exerciseIds);
+  final String title;
+  final List<String> exerciseIds;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        for (final id in exerciseIds)
+          if (exerciseById(id) case final exercise?) Text(exercise.name),
+      ],
+    ),
+  );
 }
 
 class _VolumeDistribution extends StatelessWidget {
@@ -293,7 +373,7 @@ class _VolumeDistribution extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${entry.value.toStringAsFixed(1)}%',
+                  '${decimal(entry.value)}%',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

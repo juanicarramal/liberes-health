@@ -21,66 +21,53 @@ unidades y procedencia. No se inventan valores faltantes.
 
 import argparse
 import hashlib
+import math
 import json
 import sys
 import time
-import urllib.parse
+from urllib.parse import urlencode
 import urllib.request
 from datetime import datetime, timezone
 
 API_BASE = "https://api.nal.usda.gov/fdc/v1"
 
-# Nutrientes clave a extraer (nombre USDA → clave local)
-NUTRIENT_MAP = {
-    "Energy (kcal)": "energy_kcal",
-    "Protein": "protein_g",
-    "Total lipid (fat)": "fat_g",
-    "Carbohydrate, by difference": "carbs_g",
-    "Fiber, total dietary": "fiber_g",
-    "Sugars, Total including NLEA sugars": "sugars_g",
-    "Calcium, Ca": "calcium_mg",
-    "Iron, Fe": "iron_mg",
-    "Magnesium, Mg": "magnesium_mg",
-    "Phosphorus, P": "phosphorus_mg",
-    "Potassium, K": "potassium_mg",
-    "Sodium, Na": "sodium_mg",
-    "Zinc, Zn": "zinc_mg",
-    "Cholesterol": "cholesterol_mg",
-    "Fatty acids, total saturated": "saturated_fat_g",
-    "Fatty acids, total monounsaturated": "monounsaturated_fat_g",
-    "Fatty acids, total polyunsaturated": "polyunsaturated_fat_g",
-    "Vitamin C, total ascorbic acid": "vitamin_c_mg",
-    "Vitamin B-12": "vitamin_b12_ug",
-    "Thiamin": "thiamin_mg",
-    "Riboflavin": "riboflavin_mg",
-    "Niacin": "niacin_mg",
-    "Selenium, Se": "selenium_ug",
+# IDs y unidades de nutrientes en la ficha original de FoodData Central.
+NUTRIENTS = {
+    1008: ("energy_kcal", "kcal"),
+    1003: ("protein_g", "g"),
+    1004: ("fat_g", "g"),
+    1005: ("carbs_g", "g"),
+    1079: ("fiber_g", "g"),
+    2000: ("sugars_g", "g"),
+    1087: ("calcium_mg", "mg"),
+    1089: ("iron_mg", "mg"),
+    1090: ("magnesium_mg", "mg"),
+    1092: ("potassium_mg", "mg"),
+    1093: ("sodium_mg", "mg"),
+    1095: ("zinc_mg", "mg"),
+    1103: ("selenium_ug", "µg"),
+    1162: ("vitamin_c_mg", "mg"),
+    1178: ("vitamin_b12_ug", "µg"),
+    1253: ("cholesterol_mg", "mg"),
+    1258: ("saturated_fat_g", "g"),
 }
+REQUIRED = {"energy_kcal", "protein_g", "fat_g", "carbs_g"}
 
-# Alimentos habituales en Argentina con sus términos de búsqueda USDA.
-# La descripción USDA se mapea manualmente al nombre local en español.
-ARGENTINE_FOODS = [
-    {"query": "oats,regular,quick,not,fortified", "local_name": "Avena arrollada", "state": "cruda/seca"},
-    {"query": "rice,white,medium-grain,raw,enriched", "local_name": "Arroz blanco", "state": "crudo"},
-    {"query": "egg,whole,raw,fresh", "local_name": "Huevo entero", "state": "crudo"},
-    {"query": "chicken,broiler,breast,skinless,boneless,raw", "local_name": "Pollo (pechuga)", "state": "crudo"},
-    {"query": "chicken,broiler,breast,skinless,boneless,cooked,braised", "local_name": "Pollo (pechuga)", "state": "cocido"},
-    {"query": "beef,round,steak,separable,lean,select,raw", "local_name": "Carne vacuna magra", "state": "cruda"},
-    {"query": "bananas,raw", "local_name": "Banana", "state": "cruda"},
-    {"query": "milk,whole,fortified", "local_name": "Leche entera", "state": "cruda"},
-    {"query": "bread,wheat,white,commercially", "local_name": "Pan blanco", "state": "cocido"},
-    {"query": "potato,raw,skinless", "local_name": "Papa", "state": "cruda"},
-    {"query": "wheat,flour,soft,medium,promote", "local_name": "Harina de trigo", "state": "cruda"},
-    {"query": "sunflower,seeds,dried,whole", "local_name": "Semillas de girasol", "state": "crudas"},
-    {"query": "soybean,mature,raw", "local_name": "Soja", "state": "cruda"},
-    {"query": "pork,leg,rump,half,with,skin,separable,lean,fat,trimmed", "local_name": "Cerdo (pierna)", "state": "crudo"},
-    {"query": "yogurt,greek,plain,nonfat", "local_name": "Yogur griego natural", "state": "crudo"},
-    {"query": "cheese,cheddar", "local_name": "Queso cheddar", "state": "curado"},
-    {"query": "olive,oil,extravirgin", "local_name": "Aceite de oliva", "state": "virgen extra"},
-    {"query": "tomatoes,raw", "local_name": "Tomate", "state": "crudo"},
-    {"query": "onions,raw", "local_name": "Cebolla", "state": "cruda"},
-    {"query": "carrots,raw", "local_name": "Zanahoria", "state": "cruda"},
-]
+# Los IDs se eligieron leyendo la descripción y el estado de la ficha oficial.
+ARGENTINE_FOODS = (
+    (173904, "Avena arrollada", "cruda/seca"),
+    (171287, "Huevo entero", "crudo"),
+    (168879, "Arroz blanco", "crudo"),
+    (171077, "Pollo (pechuga)", "crudo"),
+    (172130, "Carne vacuna magra", "cruda"),
+    (173944, "Banana", "cruda"),
+    (171688, "Manzana con cáscara", "cruda"),
+    (172421, "Lentejas", "cocidas sin sal"),
+    (170026, "Papa con cáscara", "cruda"),
+    (169967, "Brócoli", "hervido y escurrido, sin sal"),
+    (170457, "Tomate", "crudo"),
+    (168462, "Espinaca", "cruda"),
+)
 
 
 def fetch_json(url, retries=3):
@@ -96,10 +83,10 @@ def fetch_json(url, retries=3):
                 print(f"  Rate limit (429). Esperando {wait}s...", file=sys.stderr)
                 time.sleep(wait)
                 continue
-            print(f"  HTTP {e.code} en {url}", file=sys.stderr)
+            print(f"  FoodData Central respondió HTTP {e.code}", file=sys.stderr)
             return None
         except Exception as e:
-            print(f"  Error: {e}", file=sys.stderr)
+            print(f"  Error de descarga: {type(e).__name__}", file=sys.stderr)
             time.sleep(5)
     return None
 
@@ -107,10 +94,16 @@ def fetch_json(url, retries=3):
 def extract_nutrients(food: dict) -> dict:
     """Extrae nutrientes clave de un alimento USDA."""
     result = {}
-    for nutrient in food.get("foodNutrients", []):
-        name = nutrient.get("nutrientName", "")
-        if name in NUTRIENT_MAP:
-            result[NUTRIENT_MAP[name]] = nutrient.get("value")
+    for entry in food.get("foodNutrients", []):
+        nutrient = entry["nutrient"]
+        spec = NUTRIENTS.get(nutrient["id"])
+        if spec is None:
+            continue
+        key, unit = spec
+        amount = entry.get("amount")
+        if (nutrient["unitName"] == unit and isinstance(amount, (int, float))
+                and math.isfinite(amount) and amount >= 0):
+            result[key] = amount
     return result
 
 
@@ -124,42 +117,44 @@ def main() -> int:
     foods = []
     errors = []
 
-    for i, item in enumerate(ARGENTINE_FOODS):
-        print(f"[{i+1}/{len(ARGENTINE_FOODS)}] {item['local_name']} ({item['state']})...")
-        query = urllib.parse.quote(item["query"])
-        url = f"{API_BASE}/foods/search?api_key={args.api_key}&query={query}&pageSize=1&dataType=SR%20Legacy"
-        data = fetch_json(url)
-        if not data or not data.get("foods"):
-            errors.append(f"{item['local_name']}: sin resultados")
+    for i, (fdc_id, local_name, state) in enumerate(ARGENTINE_FOODS, 1):
+        print(f"[{i}/{len(ARGENTINE_FOODS)}] {local_name} ({state})...")
+        food = fetch_json(f"{API_BASE}/food/{fdc_id}?{urlencode({'api_key': args.api_key})}")
+        if not food or food.get("fdcId") != fdc_id or food.get("dataType") != "SR Legacy":
+            errors.append(f"{local_name} (FDC {fdc_id}): ficha SR Legacy no confirmada")
             continue
 
-        food = data["foods"][0]
         nutrients = extract_nutrients(food)
-
-        # Verificar que tenga al menos energía y proteína (evitar registros incompletos)
-        if nutrients.get("energy_kcal") is None or nutrients.get("protein_g") is None:
-            errors.append(f"{item['local_name']} (fdcId {food.get('fdcId')}): datos incompletos")
+        if not REQUIRED <= nutrients.keys():
+            errors.append(f"{local_name} (FDC {fdc_id}): datos incompletos")
             continue
 
-        record = {
-            "id": f"usda-{food['fdcId']}",
-            "fdcId": food["fdcId"],
-            "name": item["local_name"],
-            "sourceName": food.get("description", ""),
-            "state": item["state"],
-            "foodCategory": food.get("foodCategory", ""),
-            "dataType": food.get("dataType", ""),
+        records_date = datetime.strptime(food["publicationDate"], "%m/%d/%Y").date()
+        foods.append({
+            "id": f"usda-{fdc_id}",
+            "fdcId": fdc_id,
+            "name": local_name,
+            "sourceName": food["description"],
+            "state": state,
+            "foodCategory": food.get("foodCategory", {}).get("description", ""),
+            "dataType": food["dataType"],
             "nutrients": nutrients,
             "units": {"energy": "kcal", "macros": "g", "micros": "mg/µg"},
             "provenance": {
                 "source": "USDA FoodData Central (SR Legacy)",
-                "version": "2026-12-16",
-                "license": "Dominio público (USDA)",
+                "version": records_date.isoformat(),
+                "license": "Dominio público (USDA). Términos: https://fdc.nal.usda.gov/help.html",
                 "importedAt": datetime.now(timezone.utc).isoformat(),
+                "verified": True,
             },
-        }
-        foods.append(record)
+        })
         time.sleep(args.delay)
+
+    if errors:
+        print("El catálogo no se actualizó:", file=sys.stderr)
+        for error in errors:
+            print(f"  - {error}", file=sys.stderr)
+        return 1
 
     # Manifiesto con hashes para trazabilidad
     manifest = {
@@ -187,11 +182,7 @@ def main() -> int:
         json.dump({"foods": foods, "manifest": manifest}, fh, ensure_ascii=False, indent=2)
 
     print(f"\n✓ {len(foods)} alimentos importados a {out_path}")
-    if errors:
-        print(f"✗ {len(errors)} errores:")
-        for e in errors:
-            print(f"  - {e}")
-    return 0 if foods else 1
+    return 0
 
 
 if __name__ == "__main__":

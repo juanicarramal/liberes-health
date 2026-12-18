@@ -11,6 +11,28 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+enum UsdaNutrient {
+  fiber('Fibra', 'g'),
+  sugars('Azúcares totales', 'g'),
+  saturatedFat('Grasas saturadas', 'g'),
+  iron('Hierro', 'mg'),
+  potassium('Potasio', 'mg'),
+  sodium('Sodio', 'mg'),
+  calcium('Calcio', 'mg'),
+  zinc('Zinc', 'mg'),
+  magnesium('Magnesio', 'mg'),
+  cholesterol('Colesterol', 'mg'),
+  vitaminB12('Vitamina B12', 'µg'),
+  vitaminC('Vitamina C', 'mg'),
+  selenium('Selenio', 'µg');
+
+  const UsdaNutrient(this.label, this.unit);
+  final String label;
+  final String unit;
+
+  String get recordKey => 'usdaNutrient_$name';
+}
+
 class UsdaFood {
   const UsdaFood({
     required this.id,
@@ -24,6 +46,8 @@ class UsdaFood {
     required this.fatG,
     required this.carbsG,
     this.fiberG,
+    this.sugarsG,
+    this.saturatedFatG,
     this.ironMg,
     this.potassiumMg,
     this.sodiumMg,
@@ -32,6 +56,7 @@ class UsdaFood {
     this.magnesiumMg,
     this.cholesterolMg,
     this.vitaminB12Ug,
+    this.vitaminCMg,
     this.seleniumUg,
     required this.provenance,
   });
@@ -47,6 +72,8 @@ class UsdaFood {
   final double fatG;
   final double carbsG;
   final double? fiberG;
+  final double? sugarsG;
+  final double? saturatedFatG;
   final double? ironMg;
   final double? potassiumMg;
   final double? sodiumMg;
@@ -55,6 +82,7 @@ class UsdaFood {
   final double? magnesiumMg;
   final double? cholesterolMg;
   final double? vitaminB12Ug;
+  final double? vitaminCMg;
   final double? seleniumUg;
   final FoodProvenance provenance;
 
@@ -72,6 +100,8 @@ class UsdaFood {
       fatG: (n['fat_g'] as num?)?.toDouble() ?? 0,
       carbsG: (n['carbs_g'] as num?)?.toDouble() ?? 0,
       fiberG: (n['fiber_g'] as num?)?.toDouble(),
+      sugarsG: (n['sugars_g'] as num?)?.toDouble(),
+      saturatedFatG: (n['saturated_fat_g'] as num?)?.toDouble(),
       ironMg: (n['iron_mg'] as num?)?.toDouble(),
       potassiumMg: (n['potassium_mg'] as num?)?.toDouble(),
       sodiumMg: (n['sodium_mg'] as num?)?.toDouble(),
@@ -80,6 +110,7 @@ class UsdaFood {
       magnesiumMg: (n['magnesium_mg'] as num?)?.toDouble(),
       cholesterolMg: (n['cholesterol_mg'] as num?)?.toDouble(),
       vitaminB12Ug: (n['vitamin_b12_ug'] as num?)?.toDouble(),
+      vitaminCMg: (n['vitamin_c_mg'] as num?)?.toDouble(),
       seleniumUg: (n['selenium_ug'] as num?)?.toDouble(),
       provenance: FoodProvenance.fromJson(
         json['provenance'] as Map<String, dynamic>,
@@ -90,6 +121,28 @@ class UsdaFood {
   String get description =>
       '$state · ${energyKcal.round()} kcal · P${proteinG.round()}g '
       'C${carbsG.round()}g G${fatG.round()}g';
+
+  Map<UsdaNutrient, double> nutrientsFor(double grams) {
+    final values = {
+      UsdaNutrient.fiber: fiberG,
+      UsdaNutrient.sugars: sugarsG,
+      UsdaNutrient.saturatedFat: saturatedFatG,
+      UsdaNutrient.iron: ironMg,
+      UsdaNutrient.potassium: potassiumMg,
+      UsdaNutrient.sodium: sodiumMg,
+      UsdaNutrient.calcium: calciumMg,
+      UsdaNutrient.zinc: zincMg,
+      UsdaNutrient.magnesium: magnesiumMg,
+      UsdaNutrient.cholesterol: cholesterolMg,
+      UsdaNutrient.vitaminB12: vitaminB12Ug,
+      UsdaNutrient.vitaminC: vitaminCMg,
+      UsdaNutrient.selenium: seleniumUg,
+    };
+    return {
+      for (final entry in values.entries)
+        if (entry.value case final value?) entry.key: value * grams / 100,
+    };
+  }
 
   /// Escala los macros a una porción en gramos.
   ({double energy, double protein, double carbs, double fat}) scaleTo(double grams) {

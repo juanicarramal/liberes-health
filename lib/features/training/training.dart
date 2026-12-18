@@ -1,10 +1,11 @@
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design.dart';
 import '../../core/entry_form.dart';
 import '../../core/ledger.dart';
 import '../../core/models.dart'
-    show Kind, Record, shortDate, parseDecimal;
+    show Kind, Record, decimal, shortDate, parseDecimal;
 import '../../core/progression_engine.dart';
 import '../../core/routine_engine.dart';
 import '../records/records.dart';
@@ -111,21 +112,9 @@ class _TrainingPageState extends State<TrainingPage> {
             query: _searchQuery,
             filterEquipment: _filterEquipment,
             filterMuscle: _filterMuscle,
-            onSearch: (q) => setState(() {
-              _searchQuery = q;
-              _filterEquipment = null;
-              _filterMuscle = null;
-            }),
-            onFilterEquipment: (e) => setState(() {
-              _filterEquipment = e;
-              _search.clear();
-              _searchQuery = '';
-            }),
-            onFilterMuscle: (m) => setState(() {
-              _filterMuscle = m;
-              _search.clear();
-              _searchQuery = '';
-            }),
+            onSearch: (q) => setState(() => _searchQuery = q),
+            onFilterEquipment: (e) => setState(() => _filterEquipment = e),
+            onFilterMuscle: (m) => setState(() => _filterMuscle = m),
             onExerciseTap: _showExerciseDetail,
           ),
         ] else if (_tab == 2) ...[
@@ -573,18 +562,7 @@ class _TrainingPageState extends State<TrainingPage> {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.asset(
-                            exerciseDetails.illustrationAsset,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) =>
-                                const Center(
-                              child: Icon(
-                                Icons.fitness_center_rounded,
-                                size: 40,
-                                color: muted,
-                              ),
-                            ),
-                          ),
+                          child: _ExerciseIllustration(exerciseDetails),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -782,23 +760,16 @@ class _TrainingPageState extends State<TrainingPage> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      exercise.illustrationAsset,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Center(
-                        child: Icon(
-                          Icons.fitness_center_rounded,
-                          size: 48,
-                          color: muted,
-                        ),
-                      ),
-                    ),
+                    child: _ExerciseIllustration(exercise),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  exercise.muscleLabels,
+                  '${exercise.equipment.label} · ${exercise.muscleLabels}',
                   style: const TextStyle(color: muted),
+                ),
+                _ProgressionSuggestionCard(
+                  suggestion: _progressionFor(exercise.id),
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -827,6 +798,14 @@ class _TrainingPageState extends State<TrainingPage> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text('• $tip'),
                   ),
+                if (exercise.alternatives.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Alternativas',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  for (final name in exercise.alternatives) Text(name),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   'Ilustración: ${exercise.provenance}',
@@ -845,6 +824,21 @@ class _TrainingPageState extends State<TrainingPage> {
       ),
     );
   }
+}
+
+class _ExerciseIllustration extends StatelessWidget {
+  const _ExerciseIllustration(this.exercise);
+  final Exercise exercise;
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+    exercise.illustrationAsset,
+    semanticsLabel: 'Ilustración de ${exercise.name}',
+    fit: BoxFit.contain,
+    errorBuilder: (context, error, stackTrace) => const Center(
+      child: Icon(Icons.fitness_center_rounded, size: 40, color: muted),
+    ),
+  );
 }
 
 /// Tarjeta de sugerencia de progresión (motor determinístico real).
@@ -891,7 +885,30 @@ class _ProgressionSuggestionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
+          Text(
+            'Historial evaluado · ${s.sessionsAnalyzed} '
+            '${s.sessionsAnalyzed == 1 ? 'sesión' : 'sesiones'}',
+            style: const TextStyle(fontSize: 11, color: muted),
+          ),
           Text(s.reasoning, style: const TextStyle(fontSize: 12)),
+          if (s.currentLoad != null ||
+              s.currentReps != null ||
+              s.currentRpe != null)
+            _ProgressionMetrics(
+              label: 'Promedio de la última sesión',
+              load: s.currentLoad,
+              reps: s.currentReps,
+              rpe: s.currentRpe,
+            ),
+          if (s.suggestedLoad != null ||
+              s.suggestedReps != null ||
+              s.suggestedRpe != null)
+            _ProgressionMetrics(
+              label: 'Ajuste sugerido',
+              load: s.suggestedLoad,
+              reps: s.suggestedReps,
+              rpe: s.suggestedRpe,
+            ),
           if (s.warnings.isNotEmpty) ...[
             const SizedBox(height: 6),
             for (final w in s.warnings)
@@ -904,6 +921,27 @@ class _ProgressionSuggestionCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ProgressionMetrics extends StatelessWidget {
+  const _ProgressionMetrics({
+    required this.label,
+    this.load,
+    this.reps,
+    this.rpe,
+  });
+
+  final String label;
+  final double? load, reps, rpe;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(
+      '$label · ${[if (load case final value?) '${decimal(value, digits: 2)} kg', if (reps case final value?) '${decimal(value)} reps', if (rpe case final value?) 'RPE ${decimal(value)}'].join(' · ')}',
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+    ),
+  );
 }
 
 /// Banner para retomar sesiones interrumpidas (persistencia tras cierre).
@@ -978,14 +1016,15 @@ class _TabButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(10),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 18, color: selected ? paper : muted),
-              const SizedBox(width: 8),
+              const SizedBox(height: 4),
               Text(
                 label,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -1177,16 +1216,14 @@ class _CatalogTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    List<Exercise> exercises;
-    if (query.isNotEmpty) {
-      exercises = searchExercises(query);
-    } else if (filterEquipment != null) {
-      exercises = filterByEquipment(filterEquipment!);
-    } else if (filterMuscle != null) {
-      exercises = filterByMuscle(filterMuscle!);
-    } else {
-      exercises = exerciseCatalog;
-    }
+    final matches = query.trim().isEmpty
+        ? exerciseCatalog
+        : searchExercises(query);
+    final exercises = matches.where((exercise) {
+      return (filterEquipment == null ||
+              exercise.equipment == filterEquipment) &&
+          (filterMuscle == null || exercise.muscles.contains(filterMuscle));
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1199,7 +1236,10 @@ class _CatalogTab extends StatelessWidget {
             suffixIcon: query.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.clear_rounded),
-                    onPressed: () => onSearch(''),
+                    onPressed: () {
+                      search.clear();
+                      onSearch('');
+                    },
                   )
                 : null,
           ),
@@ -1324,11 +1364,14 @@ class _HistoryTab extends StatelessWidget {
             EntryRow(
               icon: Icons.check_circle_outline_rounded,
               title: sessions[i].text('title'),
-              detail:
-                  '${shortDate(sessions[i].date)} · '
-                  '${sessions[i].number('exerciseCount')?.round()} ejercicios',
+              detail: [
+                shortDate(sessions[i].date),
+                if (sessions[i].number('exerciseCount') case final count?)
+                  '${count.round()} ejercicios',
+                if (sessions[i].fields['completed'] == false) 'En curso',
+              ].join(' · '),
               trailing: const Icon(Icons.chevron_right_rounded, color: muted),
-              onTap: () => showRecord(context, sessions[i]),
+              onTap: () => showRecord(context, sessions[i], ledger: ledger),
             ),
           ],
         ],

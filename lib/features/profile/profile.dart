@@ -53,8 +53,12 @@ class ProfilePage extends StatelessWidget {
                   multiline: true,
                 ),
               ],
-              onSave: (fields) =>
-                  ledger.save(ledger.create(Kind.profile, fields)),
+              onSave: (fields) => ledger.save(
+                ledger.create(Kind.profile, {
+                  ...?ledger.profile?.fields,
+                  ...fields,
+                }),
+              ),
             ),
           ),
         ),
