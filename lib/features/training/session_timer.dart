@@ -186,8 +186,11 @@ class SessionTimerState extends State<SessionTimer> {
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
           children: [
             FilledButton.tonalIcon(
               onPressed: () => adjust(-30),
@@ -197,7 +200,6 @@ class SessionTimerState extends State<SessionTimer> {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               ),
             ),
-            const SizedBox(width: 16),
             if (_running)
               FilledButton.icon(
                 onPressed: pause,
@@ -219,7 +221,6 @@ class SessionTimerState extends State<SessionTimer> {
                   textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
               ),
-            const SizedBox(width: 16),
             FilledButton.tonalIcon(
               onPressed: () => adjust(30),
               icon: const Icon(Icons.add_rounded),

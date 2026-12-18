@@ -46,7 +46,10 @@ class _TrainingPageState extends State<TrainingPage> {
     final sessions = widget.ledger.records(Kind.session);
     // Sesiones interrumpidas (no completadas) para recuperación.
     final interrupted = sessions
-        .where((s) => !s.flag('completed') && s.text('routineId').isNotEmpty)
+        .where(
+          (s) =>
+              s.fields['completed'] == false && s.text('routineId').isNotEmpty,
+        )
         .toList();
 
     return Column(
@@ -67,12 +70,7 @@ class _TrainingPageState extends State<TrainingPage> {
           const SizedBox(height: 12),
           _InterruptedSessionsBanner(
             sessions: interrupted,
-            onResume: (session) {
-              final routine = widget.ledger.records(Kind.routine)
-                  .where((r) => r.id == session.text('routineId'))
-                  .firstOrNull;
-              if (routine != null) _resumeSession(routine, session);
-            },
+            onResume: _resumeSession,
           ),
         ],
         const SizedBox(height: 20),
@@ -454,27 +452,51 @@ class _TrainingPageState extends State<TrainingPage> {
     );
   }
 
-  /// Retoma una sesión interrumpida conservando el progreso guardado.
-  Future<void> _resumeSession(Record routine, Record session) async {
-    final exercises = widget.ledger.records(Kind.routineExercise)
-        .where((e) => e.text('routineId') == routine.id)
-        .toList()
-      ..sort(
-        (a, b) =>
-            (a.number('order') ?? 0).compareTo(b.number('order') ?? 0),
+  List<Record> _routineExercises(String routineId) =>
+      widget.ledger
+          .records(Kind.routineExercise)
+          .where((exercise) => exercise.text('routineId') == routineId)
+          .toList()
+        ..sort(
+          (a, b) => (a.number('order') ?? 0).compareTo(b.number('order') ?? 0),
+        );
+
+  List<Map<String, Object?>> _exerciseSnapshot(List<Record> exercises) => [
+    for (final exercise in exercises)
+      {'id': exercise.id, 'fields': exercise.fields},
+  ];
+
+  Future<void> _resumeSession(Record session) async {
+    final snapshot = session.fields['plannedExercises'];
+    final exercises = snapshot is List
+        ? [
+            for (final item in snapshot)
+              if (item case {'id': final String id, 'fields': final Map fields})
+                Record(
+                  id: id,
+                  kind: Kind.routineExercise,
+                  date: session.date,
+                  origin: session.origin,
+                  fields: Map<String, Object?>.from(fields),
+                ),
+          ]
+        : _routineExercises(session.text('routineId'));
+    final index = session.number('currentExerciseIndex')?.round() ?? 0;
+    if (index < 0 || index >= exercises.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se encuentra el ejercicio en el que quedó la sesión.',
+          ),
+        ),
       );
-    if (exercises.isEmpty || !mounted) return;
-    await _showSessionRunner(session, routine, exercises);
+      return;
+    }
+    await _showSessionRunner(session, exercises, index);
   }
 
   Future<void> _startSession(Record routine) async {
-    final exercises = widget.ledger.records(Kind.routineExercise)
-        .where((e) => e.text('routineId') == routine.id)
-        .toList()
-      ..sort(
-        (a, b) =>
-            (a.number('order') ?? 0).compareTo(b.number('order') ?? 0),
-      );
+    final exercises = _routineExercises(routine.id);
 
     if (exercises.isEmpty) {
       if (!mounted) return;
@@ -493,6 +515,7 @@ class _TrainingPageState extends State<TrainingPage> {
       'approvedRestrictions':
           widget.ledger.profile?.text('trainingRestrictions') ?? '',
       'exerciseCount': exercises.length,
+      'plannedExercises': _exerciseSnapshot(exercises),
       'startedAt': DateTime.now().toIso8601String(),
       'currentExerciseIndex': 0,
       'completed': false,
@@ -500,29 +523,140 @@ class _TrainingPageState extends State<TrainingPage> {
     widget.ledger.save(session);
 
     if (!mounted) return;
-    await _showSessionRunner(session, routine, exercises);
+    await _showSessionRunner(session, exercises, 0);
   }
 
   Future<void> _showSessionRunner(
     Record session,
-    Record routine,
     List<Record> exercises,
+    int startIndex,
   ) async {
-    int currentIndex = session.number('currentExerciseIndex')?.round() ?? 0;
-    final seriesData = <String, List<Map<String, dynamic>>>{};
+    var currentIndex = startIndex;
+    var closing = false;
+    String? error;
+    final savedSeries = widget.ledger
+        .records(Kind.sessionExercise)
+        .where((record) => record.text('sessionId') == session.id)
+        .toList();
+    final storedDraft = session.fields['draftSeries'];
+
+    Map<int, Record> savedSets(Record exercise) {
+      final exerciseId = exercise.text('exerciseId');
+      final name = exercise.text('exercise');
+      bool matchesExercise(Record record) =>
+          record.text('exerciseId') == exerciseId &&
+          record.text('exercise') == name;
+      final uniqueExercise = exercises.where(matchesExercise).length == 1;
+      return {
+        for (final record in savedSeries.reversed)
+          if (record.text('routineExerciseId').isNotEmpty
+              ? record.text('routineExerciseId') == exercise.id
+              : uniqueExercise && matchesExercise(record))
+            if (record.number('setNumber') case final number?)
+              number.round(): record,
+      };
+    }
+
+    const metrics = ['load', 'reps', 'rpe', 'pain', 'rest', 'duration'];
+    Map<int, Map<String, Object?>> initialInput(int index) => {
+      for (final entry in savedSets(exercises[index]).entries)
+        entry.key: {
+          for (final field in metrics) field: ?entry.value.number(field),
+        },
+      if (index == startIndex && storedDraft is Map)
+        for (final entry in storedDraft.entries)
+          if (entry.key is String &&
+              int.tryParse(entry.key as String) != null &&
+              entry.value is Map)
+            int.parse(entry.key as String): Map<String, Object?>.from(
+              entry.value as Map,
+            ),
+    };
+
+    var currentSeries = initialInput(currentIndex);
 
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) {
-          final currentExercise = exercises[currentIndex];
+          final displayedIndex = currentIndex;
+          final currentExercise = exercises[displayedIndex];
           final exerciseId = currentExercise.text('exerciseId');
           final exerciseDetails = exerciseById(exerciseId);
           final sets = currentExercise.number('targetSets')?.round() ?? 3;
-          final currentSeries = seriesData[exerciseId] ?? [];
+          final lastExercise = displayedIndex == exercises.length - 1;
 
-          return AlertDialog(
+          void saveProgress({required bool exit}) {
+            if (closing || displayedIndex != currentIndex) return;
+            final completed = !exit && lastExercise;
+            final now = DateTime.now().toIso8601String();
+            final fields = {...session.fields}
+              ..remove('draftSeries')
+              ..remove('interruptedAt');
+            final updated = Record(
+              id: session.id,
+              kind: session.kind,
+              date: session.date,
+              origin: session.origin,
+              fields: {
+                ...fields,
+                'plannedExercises':
+                    fields['plannedExercises'] ?? _exerciseSnapshot(exercises),
+                'currentExerciseIndex': exit || completed
+                    ? currentIndex
+                    : currentIndex + 1,
+                'completed': completed,
+                if (completed) 'completedAt': now,
+                if (exit) ...{
+                  'interruptedAt': now,
+                  'draftSeries': {
+                    for (final entry in currentSeries.entries)
+                      '${entry.key}': entry.value,
+                  },
+                },
+              },
+            );
+
+            try {
+              if (exit) {
+                widget.ledger.save(updated);
+              } else {
+                final existing = savedSets(currentExercise);
+                final entries = [
+                  for (final entry in currentSeries.entries)
+                    if (entry.key <= sets &&
+                        (entry.value.values.any((value) => value != null) ||
+                            existing.containsKey(entry.key)))
+                      _sessionSet(
+                        session,
+                        currentExercise,
+                        entry.key,
+                        entry.value,
+                        existing[entry.key],
+                      ),
+                ];
+                widget.ledger.saveBatch([updated, ...entries]);
+              }
+            } catch (_) {
+              setDialogState(
+                () => error = 'No se pudo guardar la sesión. Volvé a intentar.',
+              );
+              return;
+            }
+            if (exit || completed) {
+              closing = true;
+              Navigator.pop(context);
+            } else {
+              setDialogState(() {
+                currentIndex++;
+                currentSeries = initialInput(currentIndex);
+                error = null;
+              });
+            }
+          }
+
+          final dialog = AlertDialog(
             title: Text(
               'Ejercicio ${currentIndex + 1}/${exercises.length}',
               style: const TextStyle(fontWeight: FontWeight.w800),
@@ -609,6 +743,7 @@ class _TrainingPageState extends State<TrainingPage> {
                           ),
                           const SizedBox(height: 8),
                           SessionTimer(
+                            key: ValueKey(currentExercise.id),
                             initialSeconds:
                                 currentExercise.number('restTime')?.round() ?? 90,
                             onComplete: () {
@@ -627,19 +762,10 @@ class _TrainingPageState extends State<TrainingPage> {
                     const SizedBox(height: 8),
                     for (var setNum = 1; setNum <= sets; setNum++) ...[
                       _SeriesInput(
+                        key: ValueKey((currentExercise.id, setNum)),
                         setNumber: setNum,
-                        data: currentSeries.length >= setNum
-                            ? currentSeries[setNum - 1]
-                            : null,
-                        onChanged: (data) {
-                          setDialogState(() {
-                            while (currentSeries.length < setNum) {
-                              currentSeries.add({});
-                            }
-                            currentSeries[setNum - 1] = data;
-                            seriesData[exerciseId] = currentSeries;
-                          });
-                        },
+                        data: currentSeries[setNum],
+                        onChanged: (data) => currentSeries[setNum] = data,
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -648,91 +774,57 @@ class _TrainingPageState extends State<TrainingPage> {
               ),
             ),
             actions: [
+              if (error case final message?)
+                Text(message, style: const TextStyle(color: rust)),
               TextButton(
-                onPressed: () {
-                  // Guarda el progreso parcial antes de salir, incluyendo
-                  // timestamps del timer para reconstruir el estado al reabrir.
-                  widget.ledger.save(
-                    widget.ledger.create(
-                      Kind.session,
-                      {
-                        ...session.fields,
-                        'currentExerciseIndex': currentIndex,
-                        'startedAt': session.text('startedAt'),
-                        'interruptedAt': DateTime.now().toIso8601String(),
-                        'completed': false,
-                      },
-                    ),
-                  );
-                  Navigator.pop(context);
-                },
+                onPressed: () => saveProgress(exit: true),
                 child: const Text('Guardar y salir'),
               ),
               FilledButton(
-                onPressed: currentIndex < exercises.length - 1
-                    ? () {
-                        // Guarda las series de este ejercicio.
-                        _saveSeries(session, currentExercise, seriesData);
-                        setDialogState(() => currentIndex++);
-                      }
-                    : () {
-                        // Completa la sesión.
-                        _saveSeries(session, currentExercise, seriesData);
-                        widget.ledger.save(
-                          widget.ledger.create(
-                            Kind.session,
-                            {
-                              ...session.fields,
-                              'completed': true,
-                              'completedAt': DateTime.now().toIso8601String(),
-                              'currentExerciseIndex': currentIndex,
-                            },
-                          ),
-                        );
-                        Navigator.pop(context);
-                      },
+                onPressed: () => saveProgress(exit: false),
                 child: Text(
-                  currentIndex < exercises.length - 1
-                      ? 'Siguiente ejercicio'
-                      : 'Completar sesión',
+                  lastExercise ? 'Completar sesión' : 'Siguiente ejercicio',
                 ),
               ),
             ],
           );
+          return PopScope(canPop: false, child: dialog);
         },
       ),
     );
   }
 
-  void _saveSeries(
+  Record _sessionSet(
     Record session,
     Record exercise,
-    Map<String, List<Map<String, dynamic>>> seriesData,
+    int number,
+    Map<String, Object?> values,
+    Record? existing,
   ) {
-    final exerciseId = exercise.text('exerciseId');
-    final series = seriesData[exerciseId] ?? [];
-    for (var i = 0; i < series.length; i++) {
-      final s = series[i];
-      widget.ledger.save(
-        widget.ledger.create(
-          Kind.sessionExercise,
-          {
-            'sessionId': session.id,
-            'exercise': exercise.text('exercise'),
-            'exerciseId': exerciseId,
-            'equipment': exercise.text('equipment'),
-            'setNumber': i + 1,
-            'load': s['load'],
-            'reps': s['reps'],
-            'rpe': s['rpe'],
-            'rest': s['rest'],
-            'duration': s['duration'],
-            'pain': s['pain'],
-          },
-          date: session.date,
-        ),
+    final fields = {
+      ...?existing?.fields,
+      ...values,
+      'sessionId': session.id,
+      'routineExerciseId': exercise.id,
+      'exercise': exercise.text('exercise'),
+      'exerciseId': exercise.text('exerciseId'),
+      'equipment': exercise.text('equipment'),
+      'setNumber': number,
+    };
+    if (existing == null) {
+      return widget.ledger.create(
+        Kind.sessionExercise,
+        fields,
+        date: session.date,
       );
     }
+    return Record(
+      id: existing.id,
+      kind: existing.kind,
+      date: existing.date,
+      origin: existing.origin,
+      fields: fields,
+    );
   }
 
   void _showExerciseDetail(Exercise exercise) {
@@ -964,9 +1056,14 @@ class _InterruptedSessionsBanner extends StatelessWidget {
           children: [
             const Icon(Icons.play_circle_outline_rounded, color: forest, size: 20),
             const SizedBox(width: 8),
-            Text(
-              'Sesiones sin completar (${sessions.length})',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            Flexible(
+              child: Text(
+                'Sesiones sin completar (${sessions.length})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+              ),
             ),
           ],
         ),
@@ -1419,14 +1516,15 @@ class _ExercisePreviewCard extends StatelessWidget {
 
 class _SeriesInput extends StatefulWidget {
   const _SeriesInput({
+    super.key,
     required this.setNumber,
     required this.data,
     required this.onChanged,
   });
 
   final int setNumber;
-  final Map<String, dynamic>? data;
-  final ValueChanged<Map<String, dynamic>> onChanged;
+  final Map<String, Object?>? data;
+  final ValueChanged<Map<String, Object?>> onChanged;
 
   @override
   State<_SeriesInput> createState() => _SeriesInputState();
@@ -1457,6 +1555,7 @@ class _SeriesInputState extends State<_SeriesInput> {
 
   void _emit() {
     widget.onChanged({
+      ...?widget.data,
       'load': parseDecimal(_load.text),
       'reps': parseDecimal(_reps.text),
       'rpe': parseDecimal(_rpe.text),

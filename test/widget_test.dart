@@ -11,6 +11,112 @@ import 'package:liberes_health/main.dart';
 void main() {
   setUpAll(() => initializeDateFormatting('es_AR'));
 
+  testWidgets('retoma la sesión original y guarda las series una sola vez', (
+    tester,
+  ) async {
+    final ledger = Ledger(MemoryStore(), demo: true);
+    addTearDown(ledger.dispose);
+    final routine = ledger.create(Kind.routine, {'title': 'Rutina de prueba'});
+    final previous = ledger.create(Kind.session, {
+      'title': 'Sesión histórica',
+      'routineId': routine.id,
+    });
+    final exercises = [
+      for (final (index, name) in ['Remo de prueba', 'Press de prueba'].indexed)
+        ledger.create(Kind.routineExercise, {
+          'routineId': routine.id,
+          'exercise': name,
+          'exerciseId': 'fixture-$index',
+          'order': index,
+          'targetSets': 1,
+        }),
+    ];
+    ledger.saveBatch([routine, previous, ...exercises]);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(LiberesApp(initialLedger: ledger));
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String text) async {
+      final finder = find.text(text);
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    final load = find
+        .descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        )
+        .first;
+    Record draft() => ledger
+        .records(Kind.session)
+        .singleWhere((session) => session.id != previous.id);
+
+    await tap('Entreno');
+    expect(find.text('Retomar'), findsNothing);
+    await tap('Iniciar sesión');
+    final original = draft();
+    await tester.ensureVisible(load);
+    await tester.enterText(load, '12,5');
+    await tap('Guardar y salir');
+    expect(draft().id, original.id);
+    expect(draft().date, original.date);
+    expect(ledger.records(Kind.sessionExercise), isEmpty);
+
+    await tap('Retomar');
+    expect(tester.widget<TextField>(load).controller?.text, '12.5');
+    await tap('Siguiente ejercicio');
+    expect(find.text('Ejercicio 2/2'), findsOneWidget);
+    expect(tester.widget<TextField>(load).controller?.text, isEmpty);
+    expect(ledger.records(Kind.sessionExercise).single.number('load'), 12.5);
+    expect(draft().number('currentExerciseIndex'), 1);
+
+    await tester.ensureVisible(load);
+    await tester.enterText(load, '7');
+    await tap('Guardar y salir');
+    ledger.save(
+      Record(
+        id: exercises.last.id,
+        kind: Kind.routineExercise,
+        date: exercises.last.date,
+        origin: exercises.last.origin,
+        fields: {...exercises.last.fields, 'exercise': 'Ejercicio editado'},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tap('Retomar');
+    expect(find.text('Ejercicio 2/2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Press de prueba'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(load).controller?.text, '7.0');
+    await tap('Completar sesión');
+
+    expect(draft().flag('completed'), isTrue);
+    expect(draft().id, original.id);
+    expect(ledger.records(Kind.session), hasLength(2));
+    final sets = ledger.records(Kind.sessionExercise);
+    expect(
+      sets.map((entry) => entry.number('load')),
+      unorderedEquals([12.5, 7]),
+    );
+    expect(
+      sets.every((entry) => entry.text('sessionId') == original.id),
+      isTrue,
+    );
+    expect(find.text('Retomar'), findsNothing);
+  });
+
   testWidgets('el plan guarda días preferidos en una pantalla compacta', (
     tester,
   ) async {

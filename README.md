@@ -77,6 +77,7 @@ Correlaciones descriptivas entre dominios con limitaciones explícitas:
 
 - En **Entreno → Plan semanal**, usá **Elegir días** para guardar tus días preferidos o volver a la distribución automática. Abrí una sesión para ver calentamiento, ejercicios, series, repeticiones, RPE (esfuerzo percibido), descansos y vuelta a la calma.
 - En **Entreno → Catálogo**, combiná la búsqueda con filtros de equipamiento y músculos. Las fichas muestran una ilustración esquemática, ejecución, respiración y alternativas. La ficha y la sesión guiada muestran el historial analizado y el ajuste sugerido cuando hay datos suficientes. En **Historial** podés abrir las series efectivamente registradas.
+- Si tocás **Guardar y salir** en una sesión, podés retomarla desde el mismo ejercicio con sus datos parciales. Las series confirmadas quedan asociadas a la sesión original. El plan de esa sesión conserva los ejercicios con los que fue iniciada.
 - En **Nutrición → Agregar alimento**, podés ajustar los gramos antes de guardar. La ficha muestra calorías, macronutrientes y los demás nutrientes disponibles para esa porción, con la procedencia de FoodData Central. El catálogo USDA reúne 12 fichas SR Legacy y conserva el estado de preparación de cada alimento. El modo demo incluye además alimentos sintéticos identificados como tales.
 
 ## Desarrollo y QA
